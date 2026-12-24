@@ -12,5 +12,6 @@ struct Pad {
 enum { OursMelee, OursProjectM, OursUltimate, OursRivals };
 
 // Buttons are numbered like HayBox's InputState bits
-void oursStart(int profile, bool lastInputWins);
+void oursStart(int profile, bool widerWavedash = false); // with the built-in settings
+void oursLastInputWins();
 Pad oursResolve(uint64_t hayboxButtons);

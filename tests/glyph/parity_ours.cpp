@@ -2,16 +2,22 @@
 
 #include "glyph/profiles.h"
 
-#include <string.h>
-
 static GlyphProfile profile;
 static glyph::ProfileResolver resolver;
 
-void oursStart(int index, bool lastInputWins)
+void oursStart(int index, bool wider)
 {
     profile = glyph::builtInProfile(index);
-    memset(profile.socd.bytes, lastInputWins ? SOCD_AXIS_MODE_LAST_WIN : SOCD_AXIS_MODE_NEUTRAL, sizeof(profile.socd.bytes));
+    profile.wavedash = static_cast<uint8_t>(wider ? glyph::Wavedash::Wider : glyph::Wavedash::Legacy);
     resolver.reset();
+}
+
+void oursLastInputWins()
+{
+    for (uint8_t& mode : profile.socd.bytes) {
+        if (mode == SOCD_AXIS_MODE_NEUTRAL)
+            mode = SOCD_AXIS_MODE_LAST_WIN;
+    }
 }
 
 Pad oursResolve(uint64_t b)

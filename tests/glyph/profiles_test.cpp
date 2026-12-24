@@ -130,15 +130,20 @@ static void testOppositeDirections()
 
 static void testSticks()
 {
-    // Melee, spot checks against the Ruleset changes; the parity test covers the rest
+    // Melee, spot checks; the Genesis parity test covers the rest
     const GlyphProfile melee = builtInProfile(MeleeIndex);
     CHECK(left(once(melee, {}), 0, 0));
     CHECK(left(once(melee, {LF3}), -112, 0));
     CHECK(left(once(melee, {LF1, LF3}), 0, 0));
-    CHECK(left(once(melee, {LF1, LF2, RF5}), 56, -55)); // shield drop
+    CHECK(left(once(melee, {LF1, LF2, RF5}), 61, -56)); // shield drop
     CHECK(left(once(melee, {LT1, LF2}), 0, -42));
-    CHECK(left(once(melee, {LT2, LF1, RF4, RT3}), 41, 63));
+    CHECK(left(once(melee, {LT2, LF1, RF4, RT3}), 36, 55));
     CHECK(left(once(melee, {LT2, LF1, RF4, RT3, RF1}), 43, 66));
+    GlyphProfile wider = melee;
+    wider.wavedash = static_cast<uint8_t>(Wavedash::Wider);
+    CHECK(left(once(melee, {LT1, LF1, LF2, RF5}), 51, -30));
+    CHECK(left(once(wider, {LT1, LF1, LF2, RF5}), 54, -25));
+    CHECK(left(once(wider, {LT1, LF1, LF2, RF5, RF1}), 72, -34));
     CHECK(once(melee, {RF7}).rightTrigger == 49);
     CHECK(once(melee, {RF7, RF8}).rightTrigger == 94);
     CHECK(once(melee, {RF8, RF5}).rightTrigger == 140);
@@ -202,6 +207,7 @@ static void testSettings()
     options.activeProfile = 3;
     options.profiles[2].sticks.bytes[0] = 77;
     options.profiles[0].tournament = false;
+    options.profiles[0].wavedash = static_cast<uint8_t>(Wavedash::Wider);
     static uint8_t buffer[GlyphOptions_size];
     pb_ostream_t out = pb_ostream_from_buffer(buffer, sizeof(buffer));
     CHECK(pb_encode(&out, GlyphOptions_fields, &options));
@@ -214,6 +220,7 @@ static void testSettings()
     CHECK(pb_encode(&out2, GlyphOptions_fields, &loaded));
     CHECK(out2.bytes_written == out.bytes_written && memcmp(again, buffer, out.bytes_written) == 0);
     CHECK(loaded.activeProfile == 3 && loaded.profiles[2].sticks.bytes[0] == 77 && !loaded.profiles[0].tournament);
+    CHECK(loaded.profiles[0].wavedash == static_cast<uint8_t>(Wavedash::Wider));
 
     // Damaged settings are replaced, the rest is kept
     GlyphProfile& damaged = loaded.profiles[2];
@@ -221,6 +228,7 @@ static void testSettings()
     damaged.socd.bytes[0] = 99;
     damaged.sticks.bytes[1] = 200;
     damaged.palette.size = 5;
+    damaged.wavedash = 9;
     damaged.tournament = true; // Ultimate has no Ruleset
     loaded.profiles[1].game = 99;
     loaded.activeProfile = 20;
@@ -230,6 +238,7 @@ static void testSettings()
     CHECK(damaged.sticks.bytes[0] == 77 && damaged.sticks.bytes[1] == 127);
     CHECK(damaged.palette.size == 48 && damaged.palette.bytes[3] == 0x22);
     CHECK(!damaged.tournament);
+    CHECK(damaged.wavedash == static_cast<uint8_t>(Wavedash::Legacy));
     CHECK(loaded.profiles[1].game == static_cast<uint8_t>(Game::Melee));
     CHECK(loaded.activeProfile == 0);
 }

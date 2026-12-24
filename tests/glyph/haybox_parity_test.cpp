@@ -1,7 +1,7 @@
 // Runs the original HayBox modes, or the official Glyph firmware's copies of
 // them, next to ours and requires the same output. Every deliberate difference
 // is written out in expected(); anything else fails.
-#include "parity_ours.h"
+#include "parity_run.h"
 
 #include "modes/Melee20Button.hpp"
 #include "modes/ProjectM.hpp"
@@ -10,58 +10,39 @@
 
 #include <initializer_list>
 #include <random>
-#include <stdio.h>
 #include <stdlib.h>
 #include <vector>
 
-// HayBox InputState bits
-enum { LF1 = 0, LF2, LF3, LF4, LF6 = 5, LF7, LF8, RF1 = 16, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF9,
-    LT1 = 32, LT2, LT6 = 37, RT1 = 40, RT2, RT3, RT4, RT5, MB4 = 51, MB5, MB6, MB7 };
+// Melee follows CarVac's build instead, see genesis_parity_test.cpp. Its left
+// stick values where they differ from HayBox's, as distances from center:
+static const struct { int fromX, fromY, toX, toY; } meleeSticks[] = {
+    {80, 0, 112, 0}, {0, 80, 0, 112}, {56, 56, 56, 61}, {56, 55, 61, 56},                       // no modifier
+    {0, 43, 0, 42}, {59, 25, 58, 25}, {49, 42, 49, 41}, {56, 41, 51, 37}, {63, 39, 53, 33},     // ModX
+    {51, 43, 51, 42}, {59, 43, 58, 42},                                                         // ModX with B
+    {25, 59, 26, 61}, {51, 61, 46, 57}, {39, 63, 36, 55},                                       // ModY
+    {47, 57, 46, 57}, {47, 64, 46, 63}, {42, 68, 43, 66}, {36, 70, 37, 70},                     // ModY with B
+};
 
-static bool on(uint64_t buttons, int bit) { return buttons >> bit & 1; }
-
-static Pad run(ControllerMode& mode, uint64_t buttons)
-{
-    InputState in;
-    in.buttons = buttons;
-    OutputState out;
-#if GLYPH_FIRMWARE
-    mode.UpdateOutputs(in, out, COMMS_BACKEND_UNSPECIFIED);
-#else
-    mode.UpdateOutputs(in, out);
-#endif
-    const bool digital[] = {out.a, out.b, out.x, out.y, out.buttonL, out.buttonR, out.triggerLDigital, out.triggerRDigital,
-        out.select, out.start, out.leftStickClick, out.rightStickClick, out.home, out.capture};
-    Pad pad = {out.leftStickX - 128, out.leftStickY - 128, out.rightStickX - 128, out.rightStickY - 128,
-        out.triggerLAnalog, out.triggerRAnalog, 0, 0};
-    for (size_t i = 0; i < sizeof(digital); i++)
-        pad.buttons |= uint32_t{digital[i]} << i;
-    pad.dpad = out.dpadUp | out.dpadDown << 1 | out.dpadLeft << 2 | out.dpadRight << 3;
-    return pad;
-}
-
-static int scaled(int value, int from, int to) { return value == from ? to : value == -from ? -to : value; }
+static int withSign(int value, int sign) { return sign < 0 ? -value : value; }
 
 // The original's output with our deliberate changes applied
 static Pad expected(int profile, uint64_t b, Pad pad)
 {
     if (profile == OursMelee) {
         const bool modX = on(b, LT1), modY = on(b, LT2);
-        const bool ledgedash = on(b, LF1) && on(b, LF3) && pad.leftY == 0;
-        // The rim is 112 instead of 80
-        if ((!modX && !modY) || ledgedash) {
-            pad.leftX = scaled(pad.leftX, 80, 112);
-            pad.leftY = scaled(pad.leftY, 80, 112);
-        }
-        pad.cX = scaled(pad.cX, 80, 112);
-        pad.cY = scaled(pad.cY, 80, 112);
-        // Values the Ruleset forbids
-        if (pad.leftX == 0) pad.leftY = scaled(pad.leftY, 43, 42);
-        if (abs(pad.leftX) == 39 && abs(pad.leftY) == 63) pad.leftX = scaled(pad.leftX, 39, 41);
-        if (abs(pad.leftX) == 42 && abs(pad.leftY) == 68) {
-            pad.leftX = scaled(pad.leftX, 42, 43);
-            pad.leftY = scaled(pad.leftY, 68, 66);
-        }
+        if ((modX || modY) && on(b, LF1) && on(b, LF3) && pad.leftY == 0) // left and right together keep the modifier
+            pad.leftX = withSign(!modY ? 53 : on(b, RF1) ? 80 : 27, pad.leftX) * (pad.leftX != 0);
+        else if (modX && !modY && on(b, RF1) && abs(pad.leftX) == 51 && abs(pad.leftY) == 30) // B extends the shield angle
+            pad.leftX = withSign(68, pad.leftX), pad.leftY = withSign(41, pad.leftY);
+        else if (!(modY && on(b, RF1) && pad.leftY == 0)) // side B with ModY stays at 80
+            for (const auto& value : meleeSticks)
+                if (abs(pad.leftX) == value.fromX && abs(pad.leftY) == value.fromY) {
+                    pad.leftX = withSign(value.toX, pad.leftX);
+                    pad.leftY = withSign(value.toY, pad.leftY);
+                    break;
+                }
+        if (abs(pad.cX) == 80) pad.cX = withSign(112, pad.cX);
+        if (abs(pad.cY) == 80) pad.cY = withSign(112, pad.cY);
 #if GLYPH_FIRMWARE // it leaves out the analog value of a full press; HayBox and ours send it
         if (on(b, LF4)) pad.leftTrigger = 140;
         if (on(b, RF5)) pad.rightTrigger = 140;
@@ -71,19 +52,13 @@ static Pad expected(int profile, uint64_t b, Pad pad)
         pad.leftTrigger = on(b, LF4) ? 140 : 0;
         pad.rightTrigger = on(b, RF5) ? 140 : 0;
     }
-    // Opposite D-pad directions are cleaned too
+    if (profile == OursMelee)
+        return pad;
+    // Opposite D-pad directions are cleaned too, except in Melee
     if ((pad.dpad & 3) == 3) pad.dpad &= ~3;
     if ((pad.dpad & 12) == 12) pad.dpad &= ~12;
     return pad;
 }
-
-static bool same(const Pad& a, const Pad& b)
-{
-    return a.leftX == b.leftX && a.leftY == b.leftY && a.cX == b.cX && a.cY == b.cY && a.leftTrigger == b.leftTrigger &&
-        a.rightTrigger == b.rightTrigger && a.buttons == b.buttons && a.dpad == b.dpad;
-}
-
-static int failures = 0;
 
 static void compare(ControllerMode& mode, int profile, uint64_t buttons, bool lastInputWins)
 {
@@ -102,14 +77,7 @@ static void compare(ControllerMode& mode, int profile, uint64_t buttons, bool la
 #endif
     if (lastInputWins && ((want.dpad ^ got.dpad) & want.dpad) == 0)
         want.dpad = got.dpad; // expected() assumes neutral cleaning when a D-pad button opposes the C-button layer
-    if (same(want, got))
-        return;
-    if (failures++ < 20) {
-        printf("profile %d buttons %014llx last-wins %d\n", profile, (unsigned long long)buttons, lastInputWins);
-        for (const Pad& p : {want, got})
-            printf("  %s left %d,%d c %d,%d triggers %d,%d buttons %x dpad %x\n", &p == &got ? "got " : "    ", p.leftX,
-                p.leftY, p.cX, p.cY, p.leftTrigger, p.rightTrigger, p.buttons, p.dpad);
-    }
+    check(want, got, buttons);
 }
 
 template <typename Mode>
@@ -144,7 +112,9 @@ static void compareMode(int profile, std::vector<int> buttons, std::initializer_
         GameModeConfig config = {4, {{BTN_LF3, BTN_LF1, type}, {BTN_LF2, BTN_RF4, type}, {BTN_RT3, BTN_RT5, type},
             {BTN_RT2, BTN_RT4, type}}, 0, {}};
         Mode mode = makeMode<Mode>(config);
-        oursStart(profile, lastInputWins);
+        oursStart(profile);
+        if (lastInputWins)
+            oursLastInputWins();
 
         if (!lastInputWins) { // every combination
             for (uint64_t bits = 0; bits < uint64_t{1} << buttons.size(); bits++) {

@@ -1,10 +1,13 @@
 # PC tests for the Glyph modules that make no hardware calls.
 #
-#   cmake -S tests/glyph -B build/tests -DHAYBOX_DIR=<HayBox checkout> -DFW_GLYPH_DIR=<official Glyph firmware checkout>
+#   cmake -S tests/glyph -B build/tests -DHAYBOX_DIR=<HayBox checkout> -DFW_GLYPH_DIR=<official Glyph firmware checkout> \
+#       -DCARVAC_DIR=<CarVac's HayBox checkout>
 #   cmake --build build/tests && ctest --test-dir build/tests -j4 --output-on-failure
 #
 # The parity tests compile the original firmware's own mode sources. Without a
-# checkout they are left out, with a warning.
+# checkout they are left out, with a warning. CARVAC_DIR defaults to
+# HayBox-CarVac beside HAYBOX_DIR; any branch will do, as the two release
+# commits are read from its history.
 cmake_minimum_required(VERSION 3.10...4.0)
 project(glyph_tests LANGUAGES C CXX)
 enable_testing()
@@ -64,3 +67,36 @@ endfunction()
 
 add_parity_test(haybox_parity "${HAYBOX_DIR}" 0)
 add_parity_test(glyph_firmware_parity "${FW_GLYPH_DIR}" 1)
+
+# The Melee mode of the build Genesis allows, for both of its wavedash angles
+if(NOT CARVAC_DIR AND HAYBOX_DIR)
+    get_filename_component(CARVAC_DIR "${HAYBOX_DIR}-CarVac" ABSOLUTE)
+endif()
+
+function(add_genesis_test NAME COMMIT WIDER)
+    set(SOURCE ${CMAKE_BINARY_DIR}/${NAME}_source)
+    file(MAKE_DIRECTORY ${SOURCE})
+    execute_process(COMMAND git -C "${CARVAC_DIR}" archive -o ${SOURCE}.tar ${COMMIT} include src HAL/pico/include
+        RESULT_VARIABLE FAILED ERROR_QUIET)
+    if(FAILED)
+        message(WARNING "${NAME} is left out: no commit ${COMMIT} at '${CARVAC_DIR}'")
+        return()
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E tar xf ${SOURCE}.tar WORKING_DIRECTORY ${SOURCE})
+    add_executable(${NAME}
+        genesis_parity_test.cpp
+        ${SOURCE}/src/modes/Melee20Button.cpp
+        ${SOURCE}/src/core/ControllerMode.cpp
+        ${SOURCE}/src/core/InputMode.cpp
+        ${SOURCE}/src/core/socd.cpp
+    )
+    target_include_directories(${NAME} PRIVATE haybox ${SOURCE}/include ${SOURCE}/HAL/pico/include)
+    target_compile_definitions(${NAME} PRIVATE WIDER=${WIDER})
+    add_library(${NAME}_ours parity_ours.cpp)
+    target_link_libraries(${NAME}_ours PRIVATE glyph)
+    target_link_libraries(${NAME} ${NAME}_ours)
+    add_test(NAME ${NAME} COMMAND ${NAME})
+endfunction()
+
+add_genesis_test(genesis_parity_legacy 4c0c1d87 false)
+add_genesis_test(genesis_parity_wider 31430bd3 true)

@@ -1087,9 +1087,10 @@ message GlyphProfile
     optional bool analogTriggers = 5;
     optional bytes buttons = 6 [(nanopb).max_size = 42]; // a Function for each button
     optional bytes socd = 7 [(nanopb).max_size = 6]; // a SOCDAxisMode for each SocdAxis
-    optional bytes sticks = 8 [(nanopb).max_size = 83]; // StickValues
+    optional bytes sticks = 8 [(nanopb).max_size = 85]; // StickValues
     optional bytes palette = 9 [(nanopb).max_size = 48]; // 16 RGB colors
     optional bytes buttonColors = 10 [(nanopb).max_size = 21]; // a palette index for each button, 4 bits each
+    optional uint32 wavedash = 11 [(nanopb).int_size = IS_8]; // Wavedash, used by Melee
 }
 
 message GlyphOptions

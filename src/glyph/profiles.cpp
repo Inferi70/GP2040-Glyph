@@ -79,16 +79,15 @@ constexpr Binding kFgc[] = {
 
 // Diagonals are listed as: no C button, C-right, C-up, C-left, C-down
 
-// Official Glyph firmware, changed where the Ruleset forbids the value:
-// 112 on the rim, ModX vertical (was 43), ModY with C-left (was 39,63 and 42,68)
+// The build Genesis allows: CarVac's HayBox release 23.1 for RP2040 (4c0c1d87)
 constexpr StickValues kMeleeSticks = {
     .up = 112, .down = 112, .left = 112, .right = 112,
-    .diagonalUp = {56, 56}, .diagonalDown = {56, 56}, .diagonalShieldDown = {56, 55},
+    .diagonalUp = {56, 61}, .diagonalDown = {56, 61}, .diagonalShieldDown = {61, 56},
     .modX = {
         .side = 53, .sideA = 0, .sideB = 0, .sideShield = 0,
         .vertical = 42, .verticalA = 0, .verticalShield = 0,
-        .diagonal = {{59, 25}, {49, 42}, {56, 41}, {63, 39}, {56, 29}},
-        .diagonalB = {{73, 31}, {51, 43}, {59, 43}, {68, 42}, {70, 36}},
+        .diagonal = {{58, 25}, {49, 41}, {51, 37}, {53, 33}, {56, 29}},
+        .diagonalB = {{73, 31}, {51, 42}, {58, 42}, {68, 42}, {70, 36}},
         .diagonalA = {},
         .diagonalShield = {51, 30},
         .diagonalShieldDown = {},
@@ -96,8 +95,8 @@ constexpr StickValues kMeleeSticks = {
     .modY = {
         .side = 27, .sideA = 0, .sideB = 80, .sideShield = 0,
         .vertical = 59, .verticalA = 0, .verticalShield = 0,
-        .diagonal = {{25, 59}, {51, 61}, {41, 56}, {41, 63}, {29, 56}},
-        .diagonalB = {{31, 73}, {47, 57}, {47, 64}, {43, 66}, {36, 70}},
+        .diagonal = {{26, 61}, {46, 57}, {41, 56}, {36, 55}, {29, 56}},
+        .diagonalB = {{31, 73}, {46, 57}, {46, 63}, {43, 66}, {37, 70}},
         .diagonalA = {},
         .diagonalShield = {38, 70},
         .diagonalShieldDown = {40, 68},
@@ -106,7 +105,12 @@ constexpr StickValues kMeleeSticks = {
     .cStickDiagonal = {42, 68},
     .cStickModX = {68, 42},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {68, 41},
 };
+
+// CarVac's "Wider" release of the same build (31430bd3)
+constexpr Point kWiderShield = {54, 25};
+constexpr Point kWiderShieldB = {72, 34};
 
 // HayBox
 constexpr StickValues kProjectMSticks = {
@@ -134,6 +138,7 @@ constexpr StickValues kProjectMSticks = {
     .cStickDiagonal = {35, 98},
     .cStickModX = {65, 23},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {},
 };
 
 // HayBox
@@ -162,6 +167,7 @@ constexpr StickValues kUltimateSticks = {
     .cStickDiagonal = {42, 68},
     .cStickModX = {127, 59},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {},
 };
 
 // HayBox
@@ -184,6 +190,7 @@ constexpr StickValues kRivalsSticks = {
     .cStickDiagonal = {},
     .cStickModX = {},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {},
 };
 
 // Our own values
@@ -206,6 +213,7 @@ constexpr StickValues kRivals2Sticks = {
     .cStickDiagonal = {},
     .cStickModX = {},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {},
 };
 
 constexpr StickValues kFullSticks = {
@@ -216,6 +224,7 @@ constexpr StickValues kFullSticks = {
     .cStickDiagonal = {},
     .cStickModX = {},
     .lightShield = 49, .midShield = 94,
+    .modXDiagonalShieldB = {},
 };
 
 constexpr uint64_t mask(std::initializer_list<Button> buttons)
@@ -284,7 +293,7 @@ Point firstSet(std::initializer_list<Point> points)
 // The buttons that change stick values while held
 struct Held { bool a, b, shield; };
 
-Point modifiedDiagonal(const ModifierValues& values, Game game, Held held, int8_t x, int8_t y, CDirection c)
+Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Game game, Held held, int8_t x, int8_t y, CDirection c)
 {
     Point shield = {};
     if (held.shield) {
@@ -293,6 +302,8 @@ Point modifiedDiagonal(const ModifierValues& values, Game game, Held held, int8_
         shield = firstSet({useDown ? values.diagonalShieldDown : Point{}, values.diagonalShield});
         if (held.b && values.sideB != 0 && isSet(shield))
             shield.x = values.sideB;
+        if (held.b && isSet(shieldB))
+            shield = shieldB;
     }
     const Point withC = c != CNone ? values.diagonal[c] : Point{};
     // In Brawl and Project M the C buttons also override the airdodge angle
@@ -350,6 +361,9 @@ void repairProfile(GlyphProfile& profile)
     if (!profile.has_analogTriggers)
         profile.analogTriggers = fallback.analogTriggers;
     profile.has_analogTriggers = true;
+    if (!profile.has_wavedash || profile.wavedash >= static_cast<uint8_t>(Wavedash::Count))
+        profile.wavedash = fallback.wavedash;
+    profile.has_wavedash = true;
 
     repairBytes(profile.has_buttons, profile.buttons, fallback.buttons);
     repairBytes(profile.has_socd, profile.socd, fallback.socd);
@@ -398,9 +412,14 @@ GlyphProfile builtInProfile(uint8_t index)
     profile.has_buttons = true;
     copyBytes(profile.buttons, functions);
 
-    const uint8_t socd[SocdAxisCount] = {}; // SOCD_AXIS_MODE_NEUTRAL
+    uint8_t socd[SocdAxisCount] = {}; // SOCD_AXIS_MODE_NEUTRAL
+    if (source.game == Game::Melee) // CarVac's build sends opposite D-pad directions as they are
+        socd[DpadVertical] = socd[DpadHorizontal] = SOCD_AXIS_MODE_OFF;
     profile.has_socd = true;
     copyBytes(profile.socd, socd);
+
+    profile.has_wavedash = true;
+    profile.wavedash = static_cast<uint8_t>(Wavedash::Legacy);
 
     profile.has_sticks = true;
     copyBytes(profile.sticks, &source.sticks);
@@ -459,6 +478,10 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
     StickValues sticks;
     memcpy(&sticks, profile.sticks.bytes, sizeof(sticks));
     const Game game = static_cast<Game>(profile.game);
+    if (game == Game::Melee && profile.wavedash == static_cast<uint8_t>(Wavedash::Wider)) {
+        sticks.modX.diagonalShield = kWiderShield;
+        sticks.modXDiagonalShieldB = kWiderShieldB;
+    }
 
     uint64_t active = 0;
     for (uint8_t button = 0; button < ButtonCount; button++) {
@@ -513,11 +536,10 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
         const ModifierValues& values = modY ? sticks.modY : sticks.modX;
         const bool bothHeld = on(F::LeftStickLeft) && on(F::LeftStickRight);
         if (diagonal) {
-            left = firstSet({modifiedDiagonal(values, game, held, x, y, c), left});
+            left = firstSet({modifiedDiagonal(values, modY ? Point{} : sticks.modXDiagonalShieldB, game, held, x, y, c), left});
         } else {
-            // Left and right together ignore the modifier in Melee and Project M, for the longest ledgedash
-            const bool ledgedash = bothHeld && y == 0 &&
-                (game == Game::Melee || (game == Game::ProjectM && !on(F::L2) && !on(F::LightShield)));
+            // Left and right together ignore the modifier in Project M, for the longest ledgedash
+            const bool ledgedash = bothHeld && y == 0 && game == Game::ProjectM && !on(F::L2) && !on(F::LightShield);
             if (!ledgedash)
                 left.x = firstSet({held.a ? values.sideA : uint8_t{0}, held.shield ? values.sideShield : uint8_t{0},
                     held.b ? values.sideB : uint8_t{0}, values.side, left.x});

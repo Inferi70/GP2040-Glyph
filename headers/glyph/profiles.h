@@ -42,6 +42,10 @@ enum class Function : uint8_t {
 // Selects behavior that is not a stick value.
 enum class Game : uint8_t { Melee, ProjectM, Ultimate, Rivals, Rivals2, Smash64, Fgc, Count };
 
+// CarVac's two Melee releases, which differ only in the ModX airdodge angle.
+// Legacy is the angle in StickValues; Wider replaces it.
+enum class Wavedash : uint8_t { Legacy, Wider, Count };
+
 // Opposite directions are cleaned separately for each of these.
 enum SocdAxis : uint8_t {
     DpadVertical, DpadHorizontal,
@@ -75,6 +79,7 @@ struct StickValues {
     Point cStickDiagonal;
     Point cStickModX; // C-left or C-right with ModX; y follows the left stick
     uint8_t lightShield, midShield;
+    Point modXDiagonalShieldB; // not set: B does not change the angle with shield
 };
 
 constexpr uint8_t PaletteColors = 16; // a black color leaves the button to the LED animation
