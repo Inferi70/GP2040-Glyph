@@ -1,7 +1,4 @@
 export default {
-	'header-text': 'Configuration de la disposition',
-	'layout-left-header-text': 'Disposition gauche',
-	'layout-right-header-text': 'Disposition droite',
 	layouts: {
 		left: {
 			BUTTON_LAYOUT_STICK: 'Stick',
@@ -25,7 +22,7 @@ export default {
 			BUTTON_LAYOUT_DANCEPAD_DDR_LEFT: 'DDR Dancepad gauche',
 			BUTTON_LAYOUT_DANCEPAD_DDR_SOLO: 'DDR Dancepad solo',
 			BUTTON_LAYOUT_DANCEPAD_PIU_LEFT: 'PIU Dancepad gauche',
-			BUTTON_LAYOUT_POPN_A: 'POP\'N gauche',
+			BUTTON_LAYOUT_POPN_A: "POP'N gauche",
 			BUTTON_LAYOUT_TAIKO_A: 'Taiko',
 			BUTTON_LAYOUT_BM_TURNTABLE_A: 'Beatmania Turntable gauche',
 			BUTTON_LAYOUT_BM_5KEY_A: 'Beatmania 5 touches gauche',
@@ -33,7 +30,6 @@ export default {
 			BUTTON_LAYOUT_GITADORA_FRET_A: 'Gitadora Fret',
 			BUTTON_LAYOUT_GITADORA_STRUM_A: 'Gitadora Strum',
 			BUTTON_LAYOUT_BOARD_DEFINED_A: 'Défini par la carte',
-			BUTTON_LAYOUT_CUSTOMA: 'Personnalisé',
 			BUTTON_LAYOUT_BANDHERO_FRET_A: 'GH/RB Fret',
 			BUTTON_LAYOUT_BANDHERO_STRUM_A: 'GH/RB Strum',
 			BUTTON_LAYOUT_6GAWD_A: '6GAWD LEFT',
@@ -47,6 +43,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_A: 'Défini par la carte - Alternative 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_A: 'Défini par la carte - Alternative 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_A: 'Défini par la carte - Alternative 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_A: 'Personnalisée',
 		},
 		right: {
 			BUTTON_LAYOUT_ARCADE: 'Arcade',
@@ -76,7 +73,7 @@ export default {
 			BUTTON_LAYOUT_STICKLESS_14B: 'Sans stick 14',
 			BUTTON_LAYOUT_DANCEPAD_DDR_RIGHT: 'DDR Dancepad droit',
 			BUTTON_LAYOUT_DANCEPAD_PIU_RIGHT: 'PIU Dancepad droit',
-			BUTTON_LAYOUT_POPN_B: 'POP\'N droit',
+			BUTTON_LAYOUT_POPN_B: "POP'N droit",
 			BUTTON_LAYOUT_TAIKO_B: 'Taiko',
 			BUTTON_LAYOUT_BM_TURNTABLE_B: 'Beatmania Turntable droit',
 			BUTTON_LAYOUT_BM_5KEY_B: 'Beatmania 5 touches droit',
@@ -84,7 +81,6 @@ export default {
 			BUTTON_LAYOUT_GITADORA_FRET_B: 'Gitadora Fret',
 			BUTTON_LAYOUT_GITADORA_STRUM_B: 'Gitadora Strum',
 			BUTTON_LAYOUT_BOARD_DEFINED_B: 'Défini par la carte',
-			BUTTON_LAYOUT_CUSTOMB: 'Personnalisé',
 			BUTTON_LAYOUT_BANDHERO_FRET_B: 'GH/RB Fret',
 			BUTTON_LAYOUT_BANDHERO_STRUM_B: 'GH/RB Strum',
 			BUTTON_LAYOUT_6GAWD_B: '6GAWD RIGHT',
@@ -98,6 +94,7 @@ export default {
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT5_B: 'Défini par la carte - Alternative 5',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT6_B: 'Défini par la carte - Alternative 6',
 			BUTTON_LAYOUT_BOARD_DEFINED_ALT7_B: 'Défini par la carte - Alternative 7',
+			BUTTON_LAYOUT_CUSTOM_DEFINED_B: 'Personnalisée',
 		},
 	},
 };

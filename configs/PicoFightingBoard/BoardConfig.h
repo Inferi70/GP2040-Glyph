@@ -67,26 +67,29 @@
 #define BOARD_LEDS_PIN 15
 
 #define LED_BRIGHTNESS_MAXIMUM 150
-#define LEDS_PER_PIXEL 2
 
-#define LEDS_DPAD_LEFT   11
-#define LEDS_DPAD_DOWN   10
-#define LEDS_DPAD_RIGHT  9
-#define LEDS_DPAD_UP     0
-#define LEDS_BUTTON_B3   8
-#define LEDS_BUTTON_B4   7
-#define LEDS_BUTTON_R1   6
-#define LEDS_BUTTON_L1   5
-#define LEDS_BUTTON_B1   1
-#define LEDS_BUTTON_B2   2
-#define LEDS_BUTTON_R2   3
-#define LEDS_BUTTON_L2   4
-#define LEDS_BUTTON_S1   -1
-#define LEDS_BUTTON_S2   -1
-#define LEDS_BUTTON_L3   -1
-#define LEDS_BUTTON_R3   -1
-#define LEDS_BUTTON_A1   -1
-#define LEDS_BUTTON_A2   -1
+#define LIGHT_DATA_NAME_DEFAULT "Pico Fighting Board"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   0,   2,    0, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       1,   1,   2,   2,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       2,   1,   4,   3,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       3,   1,   5,   6,    1, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       4,   1,   6,   2,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       5,   1,   8,   1,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       6,   1,  10,   1,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,  12,   1,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       8,   1,   6,   4,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       9,   1,   8,   3,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      10,   1,  10,   3,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      11,   1,  12,   3,   14, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* K4    */
+
+// LED Profile 0
+#define LEDS_PROFILE0_ENABLED 1
+#define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_ROTATE
+#define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
 
 #define PLED_TYPE PLED_TYPE_PWM
 #define PLED1_PIN 16

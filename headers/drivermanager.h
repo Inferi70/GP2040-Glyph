@@ -15,15 +15,13 @@ public:
         return instance;
     }
     GPDriver * getDriver() { return driver; }
-    void setup(InputMode, bool glyphConfig = false);
+    void setup(InputMode);
     InputMode getInputMode(){ return inputMode; }
     bool isConfigMode(){ return (inputMode == INPUT_MODE_CONFIG); }
-    bool isGlyphConfigMode(){ return glyphConfigMode; }
 private:
-    DriverManager() {}
-    GPDriver * driver;
-    InputMode inputMode;
-    bool glyphConfigMode = false;
+    DriverManager() = default;
+    GPDriver * driver = nullptr;
+    InputMode inputMode = INPUT_MODE_XINPUT;
 };
 
 #endif

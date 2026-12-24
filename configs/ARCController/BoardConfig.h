@@ -67,18 +67,28 @@
 
 #define LED_BRIGHTNESS_MAXIMUM 50
 
-#define LEDS_DPAD_LEFT   0
-#define LEDS_DPAD_DOWN   1
-#define LEDS_DPAD_RIGHT  2
-#define LEDS_DPAD_UP     3
-#define LEDS_BUTTON_B3   4
-#define LEDS_BUTTON_B4   5
-#define LEDS_BUTTON_R1   6
-#define LEDS_BUTTON_L1   7
-#define LEDS_BUTTON_B1   8
-#define LEDS_BUTTON_B2   9
-#define LEDS_BUTTON_R2   10
-#define LEDS_BUTTON_L2   11
+#define LIGHT_DATA_NAME_DEFAULT "ARC Accessibility Controller"
+#define LIGHT_DATA_SIZE_DEFAULT 12
+#define LIGHT_DATA_DEFAULT \
+ /*  LED  Num    X    Y  GPIO  */ \
+       0,   1,   0,   2,    4, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Left  */ \
+       1,   1,   2,   2,    3, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Down  */ \
+       2,   1,   4,   3,    5, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Right */ \
+       3,   1,   5,   6,    2, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* Up    */ \
+       4,   1,   6,   2,    6, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P1    */ \
+       5,   1,   8,   1,    7, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P2    */ \
+       6,   1,  10,   1,    8, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P3    */ \
+       7,   1,  12,   1,    9, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* P4    */ \
+       8,   1,   6,   4,   10, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K1    */ \
+       9,   1,   8,   3,   11, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K2    */ \
+      10,   1,  10,   3,   12, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO, /* K3    */ \
+      11,   1,  12,   3,   13, LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO  /* K4    */
+
+// LED Profile 0
+#define LEDS_PROFILE0_ENABLED 1
+#define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_RAINBOW_ROTATE
+#define LEDS_PROFILE0_PRESSED_ANIMATION_INDEX AnimationPressedEffects::AnimationPressedEffects_PRESSEDEFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_STATIC_COLOR_PRESSED ColorIndexWhite
 
 #define HAS_I2C_DISPLAY 1
 #define I2C0_ENABLED 1

@@ -3,7 +3,6 @@
 #include "drivers/net/NetDriver.h"
 #include "drivers/astro/AstroDriver.h"
 #include "drivers/egret/EgretDriver.h"
-#include "drivers/gamecube/GameCubeDriver.h"
 #include "drivers/hid/HIDDriver.h"
 #include "drivers/keyboard/KeyboardDriver.h"
 #include "drivers/mdmini/MDMiniDriver.h"
@@ -12,18 +11,18 @@
 #include "drivers/psclassic/PSClassicDriver.h"
 #include "drivers/ps3/PS3Driver.h"
 #include "drivers/ps4/PS4Driver.h"
+#include "drivers/ps5/PS5ModeDriver.h"
 #include "drivers/switch/SwitchDriver.h"
 #include "drivers/switchpro/SwitchProDriver.h"
+#include "drivers/switch2pro/Switch2ProDriver.h"
 #include "drivers/xbone/XBOneDriver.h"
 #include "drivers/xboxog/XboxOriginalDriver.h"
 #include "drivers/xinput/XInputDriver.h"
-#include "drivers/p5general/P5GeneralDriver.h"
+#include "drivers/sinput/SInputDriver.h"
 
 #include "usbhostmanager.h"
 
-void DriverManager::setup(InputMode mode, bool glyphConfig) {
-    glyphConfigMode = glyphConfig;
-
+void DriverManager::setup(InputMode mode) {
     switch (mode) {
         case INPUT_MODE_CONFIG:
             driver = new NetDriver();
@@ -39,9 +38,6 @@ void DriverManager::setup(InputMode mode, bool glyphConfig) {
             break;
         case INPUT_MODE_GENERIC:
             driver = new HIDDriver();
-            break;
-        case INPUT_MODE_GAMECUBE:
-            driver = new GameCubeDriver();
             break;
         case INPUT_MODE_MDMINI:
             driver = new MDMiniDriver();
@@ -62,10 +58,7 @@ void DriverManager::setup(InputMode mode, bool glyphConfig) {
             driver = new PS4Driver(PS4_CONTROLLER);
             break;
         case INPUT_MODE_PS5:
-            driver = new PS4Driver(PS4_ARCADESTICK);
-            break;
-        case INPUT_MODE_P5GENERAL:
-            driver = new P5GeneralDriver();
+            driver = new PS5ModeDriver();
             break;
         case INPUT_MODE_SWITCH:
             driver = new SwitchDriver();
@@ -81,6 +74,12 @@ void DriverManager::setup(InputMode mode, bool glyphConfig) {
             break;
         case INPUT_MODE_SWITCH_PRO:
             driver = new SwitchProDriver();
+            break;
+        case INPUT_MODE_SWITCH2_PRO:
+            driver = new Switch2ProDriver();
+            break;
+        case INPUT_MODE_SINPUT:
+            driver = new SInputDriver();
             break;
         default:
             return;

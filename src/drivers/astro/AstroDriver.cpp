@@ -44,12 +44,12 @@ bool AstroDriver::process(Gamepad * gamepad) {
 
 
 	astroReport.buttons = 0x0F
-		| (gamepad->pressedB1() ? ASTRO_MASK_A       : 0)
-		| (gamepad->pressedB2() ? ASTRO_MASK_B       : 0)
-		| (gamepad->pressedB3() ? ASTRO_MASK_D       : 0)
-		| (gamepad->pressedB4() ? ASTRO_MASK_E       : 0)
-		| (gamepad->pressedR1() ? ASTRO_MASK_F       : 0)
-		| (gamepad->pressedR2() ? ASTRO_MASK_C       : 0)
+		| (gamepad->pressedB1() ? ASTRO_MASK_D       : 0)
+		| (gamepad->pressedB2() ? ASTRO_MASK_E       : 0)
+		| (gamepad->pressedB3() ? ASTRO_MASK_A       : 0)
+		| (gamepad->pressedB4() ? ASTRO_MASK_B       : 0)
+		| (gamepad->pressedR1() ? ASTRO_MASK_C       : 0)
+		| (gamepad->pressedR2() ? ASTRO_MASK_F       : 0)
 		| (gamepad->pressedS1() ? ASTRO_MASK_CREDIT  : 0)
 		| (gamepad->pressedS2() ? ASTRO_MASK_START   : 0)
 	;
@@ -86,6 +86,9 @@ bool AstroDriver::vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_con
 }
 
 const uint16_t * AstroDriver::get_descriptor_string_cb(uint8_t index, uint16_t langid) {
+	if (index >= TU_ARRAY_SIZE(astro_string_descriptors))
+		return nullptr;
+
 	const char *value = (const char *)astro_string_descriptors[index];
 	return getStringDescriptor(value, index); // getStringDescriptor returns a static array
 }

@@ -3,10 +3,9 @@
 #include "class/net/net_device.h"
 #include "rndis.h"
 
-#ifdef GLYPH_DISPLAY_SCREEN
-#include "drivermanager.h"
-#include "glyph/glyph_webserial.h"
-#endif
+// Bulk endpoint size for the RNDIS/ECM/NCM data interface (full speed).
+// TinyUSB 0.21 removed CFG_TUD_NET_ENDPOINT_SIZE.
+#define NET_BULK_EP_SIZE 64
 
 /* A combination of interfaces must have a unique product id, since PC will save device driver after the first plug.
  * Same VID/PID with different interface e.g MSC (first), then CDC (later) will possibly cause system error on PC.
@@ -38,9 +37,6 @@ enum
 
 enum
 {
-#ifdef GLYPH_DISPLAY_SCREEN
-  CONFIG_ID_CDC = 0,
-#endif
 #if CFG_TUD_ECM_RNDIS
   CONFIG_ID_RNDIS = 0,
   CONFIG_ID_ECM   = 1,
@@ -50,24 +46,7 @@ enum
   CONFIG_ID_COUNT
 };
 
-namespace {
-#ifdef GLYPH_DISPLAY_SCREEN
-bool useGlyphWebSerial() {
-    return DriverManager::getInstance().isGlyphConfigMode();
-}
-#else
-constexpr bool useGlyphWebSerial() {
-    return false;
-}
-#endif
-}
-
 void NetDriver::initialize() {
-    if (useGlyphWebSerial()) {
-        class_driver = {};
-        return;
-    }
-
 	class_driver = {
     #if CFG_TUSB_DEBUG >= 2
         .name = "NET",
@@ -83,13 +62,6 @@ void NetDriver::initialize() {
 
 // Run RNDIS task from web config
 bool NetDriver::process(Gamepad * gamepad) {
-#ifdef GLYPH_DISPLAY_SCREEN
-    if (useGlyphWebSerial()) {
-        GlyphWebSerial::process();
-        return false;
-    }
-#endif
-
     rndis_task();
     return false;
 }
@@ -107,7 +79,7 @@ bool NetDriver::vendor_control_xfer_cb(uint8_t rhport, uint8_t stage, tusb_contr
     return false;
 }
 
-static char const* net_string_desc_arr [] =
+static char const* string_desc_arr [] =
 {
   [STRID_LANGID]       = (const char[]) { 0x09, 0x04 }, // supported language is English (0x0409)
   [STRID_MANUFACTURER] = "TinyUSB",                     // Manufacturer
@@ -118,27 +90,16 @@ static char const* net_string_desc_arr [] =
   // STRID_MAC index is handled separately
 };
 
-#ifdef GLYPH_DISPLAY_SCREEN
-static char const* glyph_string_desc_arr [] =
-{
-  [STRID_LANGID]       = (const char[]) { 0x09, 0x04 }, // supported language is English (0x0409)
-  [STRID_MANUFACTURER] = "OpenStickCommunity",
-  [STRID_PRODUCT]      = "FW-Glyph Configurator",
-  [STRID_SERIAL]       = "GlyphMK6",
-  [STRID_INTERFACE]    = "FW-Glyph WebSerial"
-};
-#endif
-
 static uint16_t _desc_str[32];
 
 const uint16_t * NetDriver::get_descriptor_string_cb(uint8_t index, uint16_t langid) {
     (void) langid;
     unsigned int chr_count = 0;
     if (STRID_LANGID == index) {
-        memcpy(&_desc_str[1], net_string_desc_arr[STRID_LANGID], 2);
+        memcpy(&_desc_str[1], string_desc_arr[STRID_LANGID], 2);
         chr_count = 1;
     }
-    else if (!useGlyphWebSerial() && STRID_MAC == index) {
+    else if (STRID_MAC == index) {
         // Convert MAC address into UTF-16
         for (unsigned i=0; i<sizeof(tud_network_mac_address); i++)
         {
@@ -149,15 +110,7 @@ const uint16_t * NetDriver::get_descriptor_string_cb(uint8_t index, uint16_t lan
         // Note: the 0xEE index string is a Microsoft OS 1.0 Descriptors.
         // https://docs.microsoft.com/en-us/windows-hardware/drivers/usbcon/microsoft-defined-usb-descriptors
 
-        const char* const* string_desc_arr = net_string_desc_arr;
-        size_t string_desc_count = TU_ARRAY_SIZE(net_string_desc_arr);
-#ifdef GLYPH_DISPLAY_SCREEN
-        if (useGlyphWebSerial()) {
-            string_desc_arr = glyph_string_desc_arr;
-            string_desc_count = TU_ARRAY_SIZE(glyph_string_desc_arr);
-        }
-#endif
-        if (!(index < string_desc_count)) return NULL;
+        if ( !(index < sizeof(string_desc_arr)/sizeof(string_desc_arr[0])) ) return NULL;
         const char* str = string_desc_arr[index];
 
         // Cap at max char
@@ -180,7 +133,7 @@ const uint16_t * NetDriver::get_descriptor_string_cb(uint8_t index, uint16_t lan
 //--------------------------------------------------------------------+
 // Device Descriptors
 //--------------------------------------------------------------------+
-tusb_desc_device_t const net_desc_device =
+tusb_desc_device_t const desc_device =
 {
     .bLength            = sizeof(tusb_desc_device_t),
     .bDescriptorType    = TUSB_DESC_DEVICE,
@@ -204,38 +157,8 @@ tusb_desc_device_t const net_desc_device =
     .bNumConfigurations = CONFIG_ID_COUNT // multiple configurations
 };
 
-#ifdef GLYPH_DISPLAY_SCREEN
-tusb_desc_device_t const glyph_desc_device =
-{
-    .bLength            = sizeof(tusb_desc_device_t),
-    .bDescriptorType    = TUSB_DESC_DEVICE,
-    .bcdUSB             = 0x0200,
-
-    .bDeviceClass       = TUSB_CLASS_MISC,
-    .bDeviceSubClass    = MISC_SUBCLASS_COMMON,
-    .bDeviceProtocol    = MISC_PROTOCOL_IAD,
-    .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
-
-    .idVendor           = 0x2E8A,
-    .idProduct          = 0x1092,
-    .bcdDevice          = 0x0101,
-
-    .iManufacturer      = STRID_MANUFACTURER,
-    .iProduct           = STRID_PRODUCT,
-    .iSerialNumber      = STRID_SERIAL,
-
-    .bNumConfigurations = 1
-};
-#endif
-
 const uint8_t * NetDriver::get_descriptor_device_cb() {
-    if (useGlyphWebSerial()) {
-#ifdef GLYPH_DISPLAY_SCREEN
-        return (uint8_t const *) &glyph_desc_device;
-#endif
-    }
-
-    return (uint8_t const *) &net_desc_device;
+    return (uint8_t const *) &desc_device;
 }
 
 const uint8_t * NetDriver::get_hid_descriptor_report_cb(uint8_t itf) {
@@ -246,9 +169,6 @@ const uint8_t * NetDriver::get_hid_descriptor_report_cb(uint8_t itf) {
 //--------------------------------------------------------------------+
 // Configuration Descriptor
 //--------------------------------------------------------------------+
-#ifdef GLYPH_DISPLAY_SCREEN
-#define CDC_CONFIG_TOTAL_LEN     (TUD_CONFIG_DESC_LEN + TUD_CDC_DESC_LEN)
-#endif
 #define MAIN_CONFIG_TOTAL_LEN    (TUD_CONFIG_DESC_LEN + TUD_RNDIS_DESC_LEN)
 #define ALT_CONFIG_TOTAL_LEN     (TUD_CONFIG_DESC_LEN + TUD_CDC_ECM_DESC_LEN)
 #define NCM_CONFIG_TOTAL_LEN     (TUD_CONFIG_DESC_LEN + TUD_CDC_NCM_DESC_LEN)
@@ -273,14 +193,6 @@ const uint8_t * NetDriver::get_hid_descriptor_report_cb(uint8_t itf) {
   #define EPNUM_NET_IN      0x82
 #endif
 
-#ifdef GLYPH_DISPLAY_SCREEN
-static uint8_t const cdc_configuration[] =
-{
-  TUD_CONFIG_DESCRIPTOR(CONFIG_ID_CDC + 1, ITF_NUM_TOTAL, 0, CDC_CONFIG_TOTAL_LEN, 0, 100),
-  TUD_CDC_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, EPNUM_NET_NOTIF, 8, EPNUM_NET_OUT, EPNUM_NET_IN, 64),
-};
-#endif
-
 #if CFG_TUD_ECM_RNDIS
 
 static uint8_t const rndis_configuration[] =
@@ -289,7 +201,7 @@ static uint8_t const rndis_configuration[] =
   TUD_CONFIG_DESCRIPTOR(CONFIG_ID_RNDIS+1, ITF_NUM_TOTAL, 0, MAIN_CONFIG_TOTAL_LEN, 0, 100),
 
   // Interface number, string index, EP notification address and size, EP data address (out, in) and size.
-  TUD_RNDIS_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, EPNUM_NET_NOTIF, 8, EPNUM_NET_OUT, EPNUM_NET_IN, CFG_TUD_NET_ENDPOINT_SIZE),
+  TUD_RNDIS_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, EPNUM_NET_NOTIF, 8, EPNUM_NET_OUT, EPNUM_NET_IN, NET_BULK_EP_SIZE),
 };
 
 static uint8_t const ecm_configuration[] =
@@ -298,7 +210,7 @@ static uint8_t const ecm_configuration[] =
   TUD_CONFIG_DESCRIPTOR(CONFIG_ID_ECM+1, ITF_NUM_TOTAL, 0, ALT_CONFIG_TOTAL_LEN, 0, 100),
 
   // Interface number, description string index, MAC address string index, EP notification address and size, EP data address (out, in), and size, max segment size.
-  TUD_CDC_ECM_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, STRID_MAC, EPNUM_NET_NOTIF, 64, EPNUM_NET_OUT, EPNUM_NET_IN, CFG_TUD_NET_ENDPOINT_SIZE, CFG_TUD_NET_MTU),
+  TUD_CDC_ECM_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, STRID_MAC, EPNUM_NET_NOTIF, 64, EPNUM_NET_OUT, EPNUM_NET_IN, NET_BULK_EP_SIZE, CFG_TUD_NET_MTU),
 };
 
 #else
@@ -309,7 +221,7 @@ static uint8_t const ncm_configuration[] =
   TUD_CONFIG_DESCRIPTOR(CONFIG_ID_NCM+1, ITF_NUM_TOTAL, 0, NCM_CONFIG_TOTAL_LEN, 0, 100),
 
   // Interface number, description string index, MAC address string index, EP notification address and size, EP data address (out, in), and size, max segment size.
-  TUD_CDC_NCM_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, STRID_MAC, EPNUM_NET_NOTIF, 64, EPNUM_NET_OUT, EPNUM_NET_IN, CFG_TUD_NET_ENDPOINT_SIZE, CFG_TUD_NET_MTU),
+  TUD_CDC_NCM_DESCRIPTOR(ITF_NUM_CDC, STRID_INTERFACE, STRID_MAC, EPNUM_NET_NOTIF, 64, EPNUM_NET_OUT, EPNUM_NET_IN, NET_BULK_EP_SIZE, CFG_TUD_NET_MTU),
 };
 
 #endif
@@ -329,13 +241,7 @@ static uint8_t const * const configuration_arr[2] =
 };
 
 const uint8_t * NetDriver::get_descriptor_configuration_cb(uint8_t index) {
-    if (useGlyphWebSerial()) {
-#ifdef GLYPH_DISPLAY_SCREEN
-        return (index == 0) ? cdc_configuration : NULL;
-#endif
-    }
-
-    return (index < CONFIG_ID_COUNT) ? configuration_arr[index] : NULL;
+      return (index < CONFIG_ID_COUNT) ? configuration_arr[index] : NULL;
 }
 
 const uint8_t * NetDriver::get_descriptor_device_qualifier_cb() {
