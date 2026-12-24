@@ -54,6 +54,16 @@ static constexpr struct { const char* label; size_t offset; Function button; } k
     {"Light Shield", offsetof(StickValues, lightShield), Function::LightShield},
     {"Mid Shield", offsetof(StickValues, midShield), Function::MidShield},
 };
+// Upstream's colors, and the one every Profile starts with
+static constexpr struct { const char* label; uint32_t color; } kColors[] = {
+    {"Animation", 0}, {"Cyan", DefaultColor}, {"White", 0xFFFFFF}, {"Red", 0xFF0000}, {"Orange", 0xFF8000},
+    {"Yellow", 0xFFFF00}, {"Lime", 0x80FF00}, {"Green", 0x00FF00}, {"Seafoam", 0x00FF80}, {"Aqua", 0x00FFFF},
+    {"Sky Blue", 0x0080FF}, {"Blue", 0x0000FF}, {"Purple", 0x8000FF}, {"Pink", 0xFF00FF}, {"Magenta", 0xFF0080},
+};
+static constexpr uint8_t kOwnColor = 0x80; // plus its place in the palette
+// These work the Paint page
+static constexpr uint64_t kMenuButtons = buttonMask(MB1) | buttonMask(MB2) | buttonMask(MB3) | buttonMask(MB4);
+
 static constexpr int kTurboMin = 2, kTurboMax = 30; // as in turbo.cpp
 
 // Filled by one core and emptied by the other
@@ -121,6 +131,8 @@ void GlyphMenuScreen::init() {
 void GlyphMenuScreen::shutdown() {
     if (top().page == Page::Number) // the screen went to sleep
         save();
+    else if (top().page == Page::Paint || top().page == Page::PaletteFull)
+        savePaint();
     status.menu = Menu::Closing;
 }
 
@@ -130,6 +142,10 @@ int8_t GlyphMenuScreen::update() {
         handled = handled + 1;
         act(action);
     }
+    const uint64_t presses = status.presses;
+    if (top().page == Page::Paint)
+        paint((presses ^ previousPresses) & ~kMenuButtons);
+    previousPresses = presses;
     return leaving ? DisplayMode::BUTTONS : -1;
 }
 
@@ -137,6 +153,10 @@ void GlyphMenuScreen::open(Page page, uint8_t subject, const char* title) {
     frames[depth++] = {page, subject, 0, title};
     if (page == Page::Number)
         previousNumber = numberValue(subject);
+    if (page == Page::Paint) {
+        for (uint8_t button = 0; button < ButtonCount; button++)
+            previousColors[button] = buttonColor(profile(), button);
+    }
     buildRows();
     for (uint8_t row = 0; row < rowCount; row++) { // start on the current choice
         if (rows[row].value == "*")
@@ -173,6 +193,8 @@ void GlyphMenuScreen::act(GpioAction action) {
         return;
     }
     if (action == GpioAction::MENU_NAVIGATION_BACK) {
+        if (page == Page::Paint)
+            savePaint();
         back();
     } else if (!isList()) {
         if (action == GpioAction::MENU_NAVIGATION_SELECT)
@@ -253,6 +275,7 @@ void GlyphMenuScreen::buildRows() {
                 addRow("Wavedash", current.wavedash == static_cast<uint8_t>(Wavedash::Wider) ? "Wider" : "Legacy", Page::Wavedash);
             if (hasButton(current, Function::Turbo))
                 addRuled("Turbo", "", Page::Turbo);
+            addRow("Colors", "", Page::Colors);
             addRow("Reset Profile", "", Page::ResetProfile);
             break;
         case Page::OppositeDirs:
@@ -286,6 +309,18 @@ void GlyphMenuScreen::buildRows() {
         case Page::Turbo:
             addRow("Turbo", onOff(addons.turboOptions.enabled), Page::ConfirmRestart, static_cast<uint8_t>(Change::Turbo));
             addRow("Speed", number(TurboSpeed), Page::Number, TurboSpeed);
+            break;
+        case Page::Colors:
+            for (uint8_t i = 0; i < std::size(kColors); i++)
+                addRow(kColors[i].label, "", Page::Paint, i);
+            for (uint8_t i = 1; i < PaletteColors; i++) { // the ones made in the web config
+                const uint32_t color = paletteColor(current, i);
+                if (std::none_of(std::begin(kColors), std::end(kColors), [&](const auto& entry) { return entry.color == color; })) {
+                    char value[8];
+                    snprintf(value, sizeof(value), "#%06X", static_cast<unsigned>(color));
+                    addRow("Own Color", value, Page::Paint, kOwnColor + i);
+                }
+            }
             break;
         case Page::ResetProfile:
         case Page::ResetEverything:
@@ -414,6 +449,9 @@ void GlyphMenuScreen::confirm() {
             back();
             open(static_cast<Page>(subject), 0, title);
             break;
+        case Page::Paint:
+            paintAll();
+            break;
         case Page::OfferPlug:
             usePlug(subject);
             break;
@@ -444,6 +482,43 @@ void GlyphMenuScreen::confirm() {
             break;
         default:
             break;
+    }
+}
+
+uint32_t GlyphMenuScreen::paintColor() {
+    const uint8_t subject = top().subject;
+    return subject >= kOwnColor ? paletteColor(profile(), subject - kOwnColor) : kColors[subject].color;
+}
+
+// Gives these buttons the color, or takes it away from those that have it
+void GlyphMenuScreen::paint(uint64_t buttons) {
+    const uint32_t color = paintColor();
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (!hasLight(button) || !(buttons >> button & 1))
+            continue;
+        const uint32_t before = previousColors[button] != color ? previousColors[button] : 0;
+        if (!setButtonColor(profile(), button, buttonColor(profile(), button) != color ? color : before)) {
+            open(Page::PaletteFull, 0, top().title);
+            return;
+        }
+    }
+}
+
+void GlyphMenuScreen::paintAll() {
+    uint64_t others = 0; // the buttons with another color
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (hasLight(button) && buttonColor(profile(), button) != paintColor())
+            others |= buttonMask(static_cast<Button>(button));
+    }
+    paint(others != 0 ? others : ~uint64_t{0});
+}
+
+void GlyphMenuScreen::savePaint() {
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (buttonColor(profile(), button) != previousColors[button]) {
+            save();
+            return;
+        }
     }
 }
 
@@ -547,6 +622,21 @@ void GlyphMenuScreen::drawScreen() {
         case Page::Number:
             getRenderer()->drawText(kColumns / 2 - 1, 3, number(frame.subject));
             getRenderer()->drawText(0, 7, "Undo  Up  Down     OK");
+            break;
+        case Page::Paint: {
+            uint8_t count = 0;
+            for (uint8_t button = 0; button < ButtonCount; button++)
+                count += hasLight(button) && buttonColor(profile(), button) == paintColor();
+            getRenderer()->drawText(2, 2, "Press a button to");
+            getRenderer()->drawText(2, 3, "color it. Press it");
+            getRenderer()->drawText(2, 4, "again to undo.");
+            getRenderer()->drawText(2, 6, std::to_string(count) + (count == 1 ? " button" : " buttons"));
+            getRenderer()->drawText(0, 7, "Done");
+            getRenderer()->drawText(kColumns - 3, 7, "All");
+            break;
+        }
+        case Page::PaletteFull:
+            drawNotice("15 colors in use.", "Clear one first.", "", "Back", "");
             break;
         case Page::SetByTournament: {
             const Page page = static_cast<Page>(frame.subject);

@@ -13,7 +13,6 @@ namespace
 
 constexpr uint8_t kMaxStickValue = 127;
 constexpr uint8_t kDigitalTriggerValue = 140; // sent with a full L or R press
-constexpr uint8_t kDefaultColor[3] = {0x22, 0xD3, 0xEE};
 
 using F = Function;
 
@@ -318,6 +317,17 @@ Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Game game, H
     });
 }
 
+uint8_t colorIndex(const GlyphProfile& profile, uint8_t button)
+{
+    return profile.buttonColors.bytes[button / 2] >> (button % 2 * 4) & 0xF;
+}
+
+void setPaletteColor(GlyphProfile& profile, uint8_t index, uint32_t color)
+{
+    for (uint8_t i = 0; i < 3; i++)
+        profile.palette.bytes[index * 3 + i] = color >> (16 - i * 8);
+}
+
 int8_t sign(bool positive, bool negative) { return static_cast<int8_t>(positive) - static_cast<int8_t>(negative); }
 
 template <typename Field>
@@ -383,6 +393,7 @@ void repairProfile(GlyphProfile& profile)
     }
     if (!hasRuleset(profile) || !buttonsFollowRuleset(profile))
         profile.tournament = false;
+    setPaletteColor(profile, 0, 0); // so that a button can always go without a color
     for (uint8_t& mode : profile.socd.bytes) {
         if (mode > SOCD_AXIS_MODE_UP_PRIORITY)
             mode = SOCD_AXIS_MODE_NEUTRAL;
@@ -436,20 +447,52 @@ GlyphProfile builtInProfile(uint8_t index)
     profile.has_sticks = true;
     copyBytes(profile.sticks, &source.sticks);
 
-    uint8_t palette[PaletteColors * 3] = {};
-    memcpy(&palette[3], kDefaultColor, sizeof(kDefaultColor));
-    profile.has_palette = true;
-    copyBytes(profile.palette, palette);
-
-    uint8_t buttonColors[(ButtonCount + 1) / 2] = {};
+    profile.has_palette = profile.has_buttonColors = true;
+    profile.palette.size = sizeof(profile.palette.bytes);
+    profile.buttonColors.size = sizeof(profile.buttonColors.bytes);
     for (uint8_t button = 0; button < ButtonCount; button++) {
         if (source.litButtons & buttonMask(static_cast<Button>(button)))
-            buttonColors[button / 2] |= 1 << (button % 2 * 4);
+            setButtonColor(profile, button, DefaultColor);
     }
-    profile.has_buttonColors = true;
-    copyBytes(profile.buttonColors, buttonColors);
 
     return profile;
+}
+
+uint32_t paletteColor(const GlyphProfile& profile, uint8_t index)
+{
+    const uint8_t* color = &profile.palette.bytes[index * 3];
+    return color[0] << 16 | color[1] << 8 | color[2];
+}
+
+uint32_t buttonColor(const GlyphProfile& profile, uint8_t button)
+{
+    return paletteColor(profile, colorIndex(profile, button));
+}
+
+bool setButtonColor(GlyphProfile& profile, uint8_t button, uint32_t color)
+{
+    uint16_t used = 1; // the first one stays black
+    for (uint8_t i = 0; i < ButtonCount; i++)
+        used |= 1 << colorIndex(profile, i);
+
+    uint8_t index = PaletteColors;
+    for (uint8_t i = 0; i < PaletteColors; i++) {
+        if (paletteColor(profile, i) == color) {
+            index = i;
+            break;
+        }
+        // Rather an empty place than a color nothing uses right now
+        if (!(used >> i & 1) && (index == PaletteColors || (paletteColor(profile, index) != 0 && paletteColor(profile, i) == 0)))
+            index = i;
+    }
+    if (index == PaletteColors)
+        return false;
+
+    setPaletteColor(profile, index, color);
+    uint8_t& pair = profile.buttonColors.bytes[button / 2];
+    const uint8_t shift = button % 2 * 4;
+    pair = (pair & ~(0xF << shift)) | index << shift;
+    return true;
 }
 
 bool buttonsFollowRuleset(const GlyphProfile& profile)

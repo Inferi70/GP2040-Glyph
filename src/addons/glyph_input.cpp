@@ -79,6 +79,7 @@ void GlyphInput::preprocess() {
     glyph::status.tournament = tournament = profile.tournament;
 
     uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
+    glyph::status.presses = glyph::status.presses ^ (pressed & ~glyph::status.pressed);
     glyph::status.pressed = pressed;
     if (mode != INPUT_MODE_CONFIG) // it has a screen of its own
         pressed = updateMenu(pressed);

@@ -84,6 +84,7 @@ struct StickValues {
 };
 
 constexpr uint8_t PaletteColors = 16; // a black color leaves the button to the LED animation
+constexpr uint32_t DefaultColor = 0x22D3EE;
 
 static_assert(sizeof(GlyphProfile::buttons.bytes) == ButtonCount);
 static_assert(sizeof(GlyphProfile::socd.bytes) == SocdAxisCount);
@@ -147,6 +148,17 @@ private:
 
 constexpr uint8_t BuiltInProfileCount = 8;
 GlyphProfile builtInProfile(uint8_t index);
+
+// MB2 to MB7 have no light
+constexpr bool hasLight(uint8_t button) { return button <= MB1; }
+
+// Colors are 0xRRGGBB, and 0 leaves the button to the LED animation
+uint32_t paletteColor(const GlyphProfile& profile, uint8_t index);
+uint32_t buttonColor(const GlyphProfile& profile, uint8_t button);
+
+// Puts the color in the palette if it is not there yet. Returns false, and
+// changes nothing, if other buttons use the whole palette.
+bool setButtonColor(GlyphProfile& profile, uint8_t button, uint32_t color);
 
 // Only Melee has a Ruleset
 inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == static_cast<uint8_t>(Game::Melee); }

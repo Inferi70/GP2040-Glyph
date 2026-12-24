@@ -352,6 +352,38 @@ static void testUpstreamOutput()
     CHECK(exactStickX(-127) == 1 * 257 && exactStickX(0) == 128 * 257 && exactStickY(0) == 127 * 257 && exactStickY(-127) == 254 * 257);
 }
 
+static void testColors()
+{
+    // Only what the Profile uses is lit, all in the same color
+    GlyphProfile melee = builtInProfile(MeleeIndex);
+    CHECK(buttonColor(melee, LF1) == 0x22D3EE && buttonColor(melee, RT5) == 0x22D3EE && buttonColor(melee, MB1) == 0x22D3EE);
+    CHECK(buttonColor(melee, LF5) == 0 && buttonColor(melee, RF16) == 0 && buttonColor(melee, MB2) == 0);
+    CHECK(hasLight(RT5) && hasLight(MB1) && !hasLight(MB2) && !hasLight(MB7));
+
+    // Two buttons share a byte, and nothing else changes
+    CHECK(setButtonColor(melee, LF1, 0xFF8000) && setButtonColor(melee, LF5, 0xFF8000));
+    CHECK(buttonColor(melee, LF1) == 0xFF8000 && buttonColor(melee, LF2) == 0x22D3EE);
+    CHECK(buttonColor(melee, LF5) == 0xFF8000 && buttonColor(melee, LF6) == 0);
+    CHECK(paletteColor(melee, 2) == 0xFF8000 && paletteColor(melee, 3) == 0);
+    CHECK(setButtonColor(melee, LF1, 0) && buttonColor(melee, LF1) == 0);
+
+    // 15 colors at most. One that no button uses makes room, black never does.
+    for (uint8_t button = 0; button < ButtonCount; button++)
+        CHECK(setButtonColor(melee, button, 0));
+    for (uint8_t i = 0; i < 15; i++)
+        CHECK(setButtonColor(melee, i, i + 1));
+    CHECK(!setButtonColor(melee, RT1, 0x123456) && buttonColor(melee, RT1) == 0);
+    CHECK(setButtonColor(melee, 4, 1) && setButtonColor(melee, RT1, 0x123456));
+    CHECK(buttonColor(melee, RT1) == 0x123456 && buttonColor(melee, 3) == 4 && buttonColor(melee, 5) == 6 && buttonColor(melee, 4) == 1);
+    CHECK(paletteColor(melee, 0) == 0);
+
+    static GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    options.profiles[0].palette.bytes[1] = 9;
+    initOptions(options);
+    CHECK(paletteColor(options.profiles[0], 0) == 0 && buttonColor(options.profiles[0], LF1) == 0x22D3EE);
+}
+
 static void testDebounce()
 {
     Debouncer debouncer;
@@ -368,6 +400,7 @@ static void testDebounce()
 int main()
 {
     testUpstreamOutput();
+    testColors();
     testDebounce();
     testRemaps();
     testOppositeDirections();

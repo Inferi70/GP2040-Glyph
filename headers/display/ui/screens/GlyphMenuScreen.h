@@ -4,6 +4,7 @@
 #include "GPGFX_UI_widgets.h"
 #include "config.pb.h"
 #include "enums.pb.h"
+#include "glyph/profiles.h"
 #include "system.h"
 
 #include <stdint.h>
@@ -28,9 +29,9 @@ class GlyphMenuScreen : public GPScreen {
             None,
             // Lists
             Main, Profiles, PlugInto, PlugType, EditProfile, OppositeDirs, OppositeDirsMode, StickValues, Shields,
-            Wavedash, Turbo, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
+            Wavedash, Turbo, Colors, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
             // Everything else
-            Number, SetByTournament, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
+            Number, Paint, PaletteFull, SetByTournament, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
         };
         // What ConfirmRestart does
         enum class Change : uint8_t { Turbo, UsbPort, WebConfig, UpdateFirmware, Plug }; // Plug: plus its index
@@ -47,7 +48,7 @@ class GlyphMenuScreen : public GPScreen {
             uint8_t cursor;
             const char* title;
         };
-        static constexpr uint8_t kMaxRows = 20; // as many as there can be Profiles
+        static constexpr uint8_t kMaxRows = 30; // all colors; there can be 20 Profiles
         static constexpr uint8_t kMaxDepth = 6;
 
         GlyphProfile& profile();
@@ -67,6 +68,10 @@ class GlyphMenuScreen : public GPScreen {
         int numberValue(uint8_t which);
         std::string number(uint8_t which); // as shown
         void changeNumber(uint8_t which, int value);
+        uint32_t paintColor(); // the color of the Paint page
+        void paint(uint64_t buttons);
+        void paintAll();
+        void savePaint();
 
         void chooseProfile(uint8_t index);
         void choosePlug(uint8_t index);
@@ -83,6 +88,8 @@ class GlyphMenuScreen : public GPScreen {
         Row rows[kMaxRows];
         uint8_t rowCount = 0;
         int previousNumber = 0; // for Undo
+        uint32_t previousColors[glyph::ButtonCount] = {}; // for pressing a button again
+        uint64_t previousPresses = 0;
         bool leaving = false;
 };
 

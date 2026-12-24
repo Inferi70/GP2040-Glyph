@@ -282,6 +282,7 @@ src/usbfunctionmanager.cpp
 src/usbhostmanager.cpp
 src/config_legacy.cpp
 src/config_utils.cpp
+src/glyph/lights.cpp
 src/glyph/matrix.cpp
 src/glyph/melee_ruleset.cpp
 src/glyph/menu_buttons.cpp

@@ -75,13 +75,57 @@
 
 #define BOARD_LEDS_PIN 11
 #define LED_BRIGHTNESS_MAXIMUM 128
-#define LED_BRIGHTNESS_STEPS 5
 #define LED_FORMAT LED_FORMAT_GRB
 #define LEDS_PER_PIXEL 1
-#define LED_COUNT 76
-#define CASE_RGB_TYPE CASE_RGB_TYPE_AMBIENT
-#define CASE_RGB_INDEX 0
-#define CASE_RGB_COUNT LED_COUNT
+// Two LEDs under each button and four under LT1 and RT1, in the order of the
+// official firmware's neopixel_definitions.hpp. The places are its
+// button_positions.hpp divided by 4. The buttons are not on pins of their own.
+#define NO_PIN 0xFF
+#define GLYPH_LIGHT LightType::LightType_ActionButton, LightInputSource::LightInputSource_GPIO
+#define LIGHT_DATA_NAME_DEFAULT "Glyph MK6"
+#define LIGHT_DATA_SIZE_DEFAULT 36
+#define LIGHT_DATA_DEFAULT \
+    /* first LED, LEDs, X, Y */ \
+     0, 2,  0,  1, NO_PIN, GLYPH_LIGHT, /* MB1  */ \
+     2, 2,  0,  7, NO_PIN, GLYPH_LIGHT, /* LF4  */ \
+     4, 2,  2,  6, NO_PIN, GLYPH_LIGHT, /* LF3  */ \
+     6, 2,  4,  8, NO_PIN, GLYPH_LIGHT, /* LF5  */ \
+     8, 2,  5,  6, NO_PIN, GLYPH_LIGHT, /* LF2  */ \
+    10, 2,  7,  7, NO_PIN, GLYPH_LIGHT, /* LF1  */ \
+    12, 2,  7,  4, NO_PIN, GLYPH_LIGHT, /* LF8  */ \
+    14, 2, 10,  5, NO_PIN, GLYPH_LIGHT, /* LF7  */ \
+    16, 2, 12,  6, NO_PIN, GLYPH_LIGHT, /* LF6  */ \
+    18, 2, 14,  5, NO_PIN, GLYPH_LIGHT, /* RF13 */ \
+    20, 2, 17,  4, NO_PIN, GLYPH_LIGHT, /* RF14 */ \
+    22, 2, 20,  4, NO_PIN, GLYPH_LIGHT, /* RF15 */ \
+    24, 2, 22,  4, NO_PIN, GLYPH_LIGHT, /* RF5  */ \
+    26, 2, 24,  3, NO_PIN, GLYPH_LIGHT, /* RF6  */ \
+    28, 2, 26,  4, NO_PIN, GLYPH_LIGHT, /* RF7  */ \
+    30, 2, 29,  5, NO_PIN, GLYPH_LIGHT, /* RF8  */ \
+    32, 2, 29,  7, NO_PIN, GLYPH_LIGHT, /* RF4  */ \
+    34, 2, 26,  6, NO_PIN, GLYPH_LIGHT, /* RF3  */ \
+    36, 2, 24,  6, NO_PIN, GLYPH_LIGHT, /* RF2  */ \
+    38, 2, 24,  8, NO_PIN, GLYPH_LIGHT, /* RF9  */ \
+    40, 2, 22,  7, NO_PIN, GLYPH_LIGHT, /* RF1  */ \
+    42, 2, 20,  6, NO_PIN, GLYPH_LIGHT, /* RF12 */ \
+    44, 2, 17,  6, NO_PIN, GLYPH_LIGHT, /* RF11 */ \
+    46, 2, 16,  9, NO_PIN, GLYPH_LIGHT, /* RF16 */ \
+    48, 2, 14,  8, NO_PIN, GLYPH_LIGHT, /* RF10 */ \
+    50, 2, 19, 12, NO_PIN, GLYPH_LIGHT, /* RT3  */ \
+    52, 2, 21, 10, NO_PIN, GLYPH_LIGHT, /* RT4  */ \
+    54, 2, 23, 12, NO_PIN, GLYPH_LIGHT, /* RT5  */ \
+    56, 4, 21, 13, NO_PIN, GLYPH_LIGHT, /* RT1  */ \
+    60, 2, 19, 14, NO_PIN, GLYPH_LIGHT, /* RT2  */ \
+    62, 2, 13, 12, NO_PIN, GLYPH_LIGHT, /* LT6  */ \
+    64, 2, 10, 12, NO_PIN, GLYPH_LIGHT, /* LT3  */ \
+    66, 2,  8, 10, NO_PIN, GLYPH_LIGHT, /* LT4  */ \
+    68, 2,  6, 12, NO_PIN, GLYPH_LIGHT, /* LT5  */ \
+    70, 4,  8, 13, NO_PIN, GLYPH_LIGHT, /* LT1  */ \
+    74, 2, 10, 14, NO_PIN, GLYPH_LIGHT /* LT2  */
+
+// Buttons without a color of their own stay dark until an animation is chosen
+#define LEDS_PROFILE0_BASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
+#define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
 
 #define HAS_I2C_DISPLAY 1
 #undef I2C1_ENABLED

@@ -17,6 +17,8 @@
 #include "helper.h"
 #include "hostlighting.h"
 #include "animation.h"
+#include "addons/glyph_input.h"
+#include "glyph/lights.h"
 
 #define LEGACY_PLED_COLOR_INDEX 31 // slot legacy RGB player LEDs have always used
 
@@ -375,6 +377,8 @@ void NeoPicoLEDAddon::process()
 
 	//Grab led values this frame
 	AnimStation.ApplyBrightness(frame);
+	if (GLYPH_MATRIX_INPUT_ENABLED)
+		glyph::colorButtons(AnimStation, frame);
 
 	UpdatePlayerLEDs();
 	UpdateTurboLED();
@@ -382,6 +386,8 @@ void NeoPicoLEDAddon::process()
 	// Host Lighting applies host animation, speed and brightness requests,
 	// then a live host frame over the animations
 	HostLighting::getInstance().render(AnimStation, frame, neopico.GetFormat());
+	if (GLYPH_MATRIX_INPUT_ENABLED)
+		glyph::limitPower(AnimStation, frame);
 
 	//Set led values out to the actual leds
 	neopico.SetFrame(frame);
