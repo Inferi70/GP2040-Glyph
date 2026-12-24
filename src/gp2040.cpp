@@ -54,6 +54,7 @@
 
 // USB Input Class Drivers
 #include "drivermanager.h"
+#include "drivers/gamecube/GameCubeDriver.h"
 
 static const uint32_t REBOOT_HOTKEY_ACTIVATION_TIME_MS = 50;
 static const uint32_t REBOOT_HOTKEY_HOLD_TIME_MS = 4000;
@@ -161,11 +162,16 @@ void GP2040::setup() {
 
 	InputMode inputMode = bootAction.inputMode;
 
+	// A console on the Glyph's data line is used for this session only, so it is never saved
+	const bool consoleFound = glyphInput && inputMode != INPUT_MODE_CONFIG && GameCubeDriver::detect();
+	if (consoleFound)
+		inputMode = INPUT_MODE_GAMECUBE;
+
 	// Setup USB Driver
 	DriverManager::getInstance().setup(inputMode);
 
 	if (inputMode != INPUT_MODE_CONFIG) {
-		bool inputModeChanged = inputMode != gamepadOptions.inputMode;
+		bool inputModeChanged = !consoleFound && inputMode != gamepadOptions.inputMode;
 		if (inputModeChanged) gamepad->setInputMode(inputMode);
 
 		// save to match user expectations on choosing mode at boot, and this is
@@ -280,12 +286,15 @@ void __not_in_flash_func(GP2040::run)() {
 	GamepadState prevState;
 	USBFunctionManager& usbFunctions = USBFunctionManager::getInstance();
 
-	// Start the TinyUSB Device functionality
-	const tusb_rhport_init_t dev_init = { .role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_AUTO };
-	tusb_init(TUD_OPT_RHPORT, &dev_init);
+	// USB interrupts would delay the replies to a console
+	if (DriverManager::getInstance().getInputMode() != INPUT_MODE_GAMECUBE) {
+		// Start the TinyUSB Device functionality
+		const tusb_rhport_init_t dev_init = { .role = TUSB_ROLE_DEVICE, .speed = TUSB_SPEED_AUTO };
+		tusb_init(TUD_OPT_RHPORT, &dev_init);
 
-	// Initialize our USB manager
-	USBHostManager::getInstance().start();
+		// Initialize our USB manager
+		USBHostManager::getInstance().start();
+	}
 
 	if (configMode == true ) {
 		rndis_init(WEB_CONFIG_HOSTNAME);

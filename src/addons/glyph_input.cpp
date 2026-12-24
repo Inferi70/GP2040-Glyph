@@ -44,7 +44,8 @@ void GlyphInput::preprocess() {
     tournament = profile.tournament;
 
     const uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
-    genesisUsb = mode == INPUT_MODE_XINPUT || mode == INPUT_MODE_GENERIC; // Generic is HayBox's DInput
+    console = mode == INPUT_MODE_GAMECUBE;
+    genesisMode = console || mode == INPUT_MODE_XINPUT || mode == INPUT_MODE_GENERIC; // Generic is HayBox's DInput
     if (tournament)
         output = ruleset.step(profile, pressed, getMicro());
     else
@@ -83,12 +84,12 @@ void GlyphInput::finish() {
     if (tournament) {
         writeButtons(gamepad);
         // HayBox's center is slightly off upstream's, which some drivers take for a press
-        gamepad->state.lx = output.leftX != 0 || genesisUsb ? glyph::exactStickX(output.leftX) : idleLeftX;
-        gamepad->state.ly = output.leftY != 0 || genesisUsb ? glyph::exactStickY(output.leftY) : idleLeftY;
-        gamepad->state.rx = output.cX != 0 || genesisUsb ? glyph::exactStickX(output.cX) : idleRightX;
-        gamepad->state.ry = output.cY != 0 || genesisUsb ? glyph::exactStickY(output.cY) : idleRightY;
-        // Upstream never sends opposite directions in these modes
-        if (Gamepad::socdRequiresCleaning(gamepad->getOptions())) {
+        gamepad->state.lx = output.leftX != 0 || genesisMode ? glyph::exactStickX(output.leftX) : idleLeftX;
+        gamepad->state.ly = output.leftY != 0 || genesisMode ? glyph::exactStickY(output.leftY) : idleLeftY;
+        gamepad->state.rx = output.cX != 0 || genesisMode ? glyph::exactStickX(output.cX) : idleRightX;
+        gamepad->state.ry = output.cY != 0 || genesisMode ? glyph::exactStickY(output.cY) : idleRightY;
+        // Upstream never sends opposite directions in these modes. The setting is the USB mode.
+        if (!console && Gamepad::socdRequiresCleaning(gamepad->getOptions())) {
             for (const uint8_t pair : { GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN, GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT }) {
                 if ((gamepad->state.dpad & pair) == pair)
                     gamepad->state.dpad &= ~pair;

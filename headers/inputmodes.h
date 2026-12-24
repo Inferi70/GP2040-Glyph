@@ -108,7 +108,7 @@ struct InputModeAttributes {
 	INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
 #define INPUT_MODE_SWITCH2_PRO_ATTRIBUTES "Nintendo Switch 2 Pro", INPUT_MODE_CATEGORY_NINTENDO, \
 	INPUT_MODE_DRIVER, INPUT_MODE_LIGHTING_NEVER, INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
-// Glyph: no driver bit until DriverManager::setup() creates one
+// Glyph: chosen when a console is found, never saved. Without the driver bit no host can save it.
 #define INPUT_MODE_GAMECUBE_ATTRIBUTES "GameCube", INPUT_MODE_CATEGORY_NINTENDO, \
 	0, INPUT_MODE_LIGHTING_NEVER, INPUT_MODE_USB_HOST_UNUSED, 0, nullptr, 0
 #define INPUT_MODE_CONFIG_ATTRIBUTES "Web Config", INPUT_MODE_CATEGORY_CONFIG, \

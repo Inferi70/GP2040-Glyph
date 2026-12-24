@@ -209,6 +209,8 @@ src/drivers/shared/xsm3/usbdsec.c
 src/drivers/shared/xsm3/xsm3.c
 src/drivers/astro/AstroDriver.cpp
 src/drivers/egret/EgretDriver.cpp
+src/drivers/gamecube/GameCubeDriver.cpp
+src/drivers/gamecube/gamecube_protocol.cpp
 src/drivers/hid/HIDDriver.cpp
 src/drivers/keyboard/KeyboardDriver.cpp
 src/drivers/mdmini/MDMiniDriver.cpp
@@ -335,6 +337,8 @@ ${PROTO_OUTPUT_DIR}/enums.pb.c
 ${PROTO_OUTPUT_DIR}/config.pb.c
 )
 
+pico_generate_pio_header(${PROJECT_NAME} ${CMAKE_CURRENT_LIST_DIR}/src/drivers/gamecube/joybus.pio)
+
 set_target_properties(${PROJECT_NAME} PROPERTIES OUTPUT_NAME ${PROJECT_NAME}_${CMAKE_PROJECT_VERSION}_${GP2040_BOARDCONFIG})
 
 pico_set_program_name(GP2040-CE "GP2040-CE")
@@ -356,6 +360,8 @@ QuadratureEncoder
 ArduinoJson
 rndis
 hardware_adc
+hardware_dma
+hardware_pio
 hardware_pwm
 PicoPeripherals
 WiiExtension

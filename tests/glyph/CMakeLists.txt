@@ -27,6 +27,7 @@ compile_proto()
 add_library(glyph
     ${REPO}/src/glyph/profiles.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp
+    ${REPO}/src/drivers/gamecube/gamecube_protocol.cpp
     ${PROTO_OUTPUT_DIR}/config.pb.c
     ${PROTO_OUTPUT_DIR}/enums.pb.c
     ${REPO}/lib/nanopb/pb_common.c
@@ -39,6 +40,10 @@ target_compile_options(glyph PRIVATE -Wall -Wextra)
 add_executable(profiles_test profiles_test.cpp)
 target_link_libraries(profiles_test glyph)
 add_test(NAME profiles COMMAND profiles_test)
+
+add_executable(gamecube_test gamecube_test.cpp)
+target_link_libraries(gamecube_test glyph)
+add_test(NAME gamecube COMMAND gamecube_test)
 
 function(add_parity_test NAME DIR GLYPH_FIRMWARE)
     if(NOT EXISTS "${DIR}/src/modes/Melee20Button.cpp")

@@ -39,7 +39,8 @@ private:
     uint32_t buttons = 0; // output.buttons, moved for the current input mode
     uint32_t activeProfile = 0;
     bool tournament = false;
-    bool genesisUsb = false; // a mode the firmware Genesis allows has too
+    bool console = false;
+    bool genesisMode = false; // a mode the firmware Genesis allows has too
     uint16_t idleLeftX = 0, idleLeftY = 0, idleRightX = 0, idleRightY = 0;
 
     Mask_t triggerPins[7] = {}; // for each bit of Output::triggers

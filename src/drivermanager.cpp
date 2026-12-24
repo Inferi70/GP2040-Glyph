@@ -3,6 +3,7 @@
 #include "drivers/net/NetDriver.h"
 #include "drivers/astro/AstroDriver.h"
 #include "drivers/egret/EgretDriver.h"
+#include "drivers/gamecube/GameCubeDriver.h"
 #include "drivers/hid/HIDDriver.h"
 #include "drivers/keyboard/KeyboardDriver.h"
 #include "drivers/mdmini/MDMiniDriver.h"
@@ -80,6 +81,11 @@ void DriverManager::setup(InputMode mode) {
             break;
         case INPUT_MODE_SINPUT:
             driver = new SInputDriver();
+            break;
+        case INPUT_MODE_GAMECUBE:
+            if (CONSOLE_JOYBUS_DATA_PIN < 0)
+                return;
+            driver = new GameCubeDriver();
             break;
         default:
             return;
