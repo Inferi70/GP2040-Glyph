@@ -170,7 +170,8 @@ bool DisplayAddon::isDisplayPowerOff()
             setDisplayPower(0);
         return true;
     } else {
-        if (!displayIsPowerOn)
+        // Asleep it stays off, instead of going on and off in every pass
+        if (!displayIsPowerOn && !(displaySaverTimeout && displaySaverTimer <= 0))
             setDisplayPower(1);
     }
 
@@ -183,6 +184,11 @@ bool DisplayAddon::isDisplayPowerOff()
         setDisplayPower(1);
     } else if (!!displaySaverTimeout && displaySaverTimer <= 0) {
         if (displaySaverMode == DisplaySaverMode::DISPLAY_SAVER_DISPLAY_OFF) {
+            if (GLYPH_MATRIX_INPUT_ENABLED && currDisplayMode == MAIN_MENU) { // the game gets the buttons back
+                currDisplayMode = BUTTONS;
+                updateDisplayScreen();
+                displaySaverTimer = 0; // leaving the menu started it over
+            }
             setDisplayPower(0);
         } else {
             if (currDisplayMode != DISPLAY_SAVER) {
