@@ -148,6 +148,12 @@ private:
 constexpr uint8_t BuiltInProfileCount = 8;
 GlyphProfile builtInProfile(uint8_t index);
 
+// Only Melee has a Ruleset
+inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == static_cast<uint8_t>(Game::Melee); }
+
+// The Ruleset allows one button for each output. Everything else it enforces itself.
+bool buttonsFollowRuleset(const GlyphProfile& profile);
+
 // Adds the built-in Profiles to empty options and replaces anything invalid.
 void initOptions(GlyphOptions& options);
 

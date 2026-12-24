@@ -353,8 +353,6 @@ void repairProfile(GlyphProfile& profile)
     if (!profile.has_tournament)
         profile.tournament = fallback.tournament;
     profile.has_tournament = true;
-    if (profile.game != static_cast<uint8_t>(Game::Melee)) // the only game with a Ruleset
-        profile.tournament = false;
     if (!profile.has_lastInputMode)
         profile.lastInputMode = fallback.lastInputMode;
     profile.has_lastInputMode = true;
@@ -375,6 +373,8 @@ void repairProfile(GlyphProfile& profile)
         if (function >= static_cast<uint8_t>(Function::Count))
             function = static_cast<uint8_t>(Function::None);
     }
+    if (!hasRuleset(profile) || !buttonsFollowRuleset(profile))
+        profile.tournament = false;
     for (uint8_t& mode : profile.socd.bytes) {
         if (mode > SOCD_AXIS_MODE_UP_PRIORITY)
             mode = SOCD_AXIS_MODE_NEUTRAL;
@@ -438,6 +438,20 @@ GlyphProfile builtInProfile(uint8_t index)
     copyBytes(profile.buttonColors, buttonColors);
 
     return profile;
+}
+
+bool buttonsFollowRuleset(const GlyphProfile& profile)
+{
+    uint64_t used = 0;
+    for (const uint8_t function : profile.buttons.bytes) {
+        // Turbo and macros do nothing with Tournament on
+        if (function == static_cast<uint8_t>(Function::None) || function >= static_cast<uint8_t>(Function::Turbo))
+            continue;
+        if (used >> function & 1)
+            return false;
+        used |= uint64_t{1} << function;
+    }
+    return true;
 }
 
 void initOptions(GlyphOptions& options)

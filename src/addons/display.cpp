@@ -14,6 +14,9 @@
 #include "version.h"
 #include "config.pb.h"
 #include "class/hid/hid.h"
+#include "addons/glyph_input.h"
+#include "glyph/status.h"
+#include "ui/screens/GlyphPlayScreen.h"
 
 bool DisplayAddon::available() {
     const DisplayOptions& options = Storage::getInstance().getDisplayOptions();
@@ -120,7 +123,10 @@ bool DisplayAddon::updateDisplayScreen() {
             gpScreen = new MainMenuScreen(gpDisplay);
             break;
         case BUTTONS:
-            gpScreen = new ButtonLayoutScreen(gpDisplay);
+            if (GLYPH_MATRIX_INPUT_ENABLED)
+                gpScreen = new GlyphPlayScreen(gpDisplay);
+            else
+                gpScreen = new ButtonLayoutScreen(gpDisplay);
             break;
         case PIN_VIEWER:
             gpScreen = new PinViewerScreen(gpDisplay);
@@ -168,7 +174,7 @@ bool DisplayAddon::isDisplayPowerOff()
 
     float diffTime = getMillis() - prevMillis;
     displaySaverTimer -= diffTime;
-    if (!!displaySaverTimeout && (gamepad->state.buttons || gamepad->state.dpad)) {
+    if (!!displaySaverTimeout && (gamepad->state.buttons || gamepad->state.dpad || glyph::status.pressed)) {
         displaySaverTimer = displaySaverTimeout;
         setDisplayPower(1);
     } else if (!!displaySaverTimeout && displaySaverTimer <= 0) {
@@ -214,6 +220,11 @@ void DisplayAddon::process() {
     if (gpDisplay->getDriver() == nullptr ||
         (!configMode && isDisplayPowerOff())) {
         return;
+    }
+
+    // Many of the Glyph's buttons are none of the ones the screen saver looks at
+    if (currDisplayMode == DISPLAY_SAVER && glyph::status.pressed) {
+        nextDisplayMode = BUTTONS;
     }
 
     // Core0 requested a new display mode

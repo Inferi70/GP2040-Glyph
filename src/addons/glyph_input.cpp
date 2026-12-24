@@ -3,7 +3,10 @@
 #include "drivermanager.h"
 #include "gamepad.h"
 #include "glyph/matrix.h"
+#include "glyph/status.h"
 #include "storagemanager.h"
+
+glyph::Status glyph::status;
 
 void GlyphInput::setup() {
     if (GLYPH_MATRIX_INPUT_ENABLED)
@@ -41,9 +44,12 @@ void GlyphInput::preprocess() {
         activeProfile = glyphOptions.activeProfile;
         resolver.reset();
     }
-    tournament = profile.tournament;
+    if (profile.tournament && !tournament)
+        ruleset = glyph::MeleeRuleset(); // what happened before it was turned off no longer counts
+    glyph::status.tournament = tournament = profile.tournament;
 
     const uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
+    glyph::status.pressed = pressed;
     console = mode == INPUT_MODE_GAMECUBE;
     genesisMode = console || mode == INPUT_MODE_XINPUT || mode == INPUT_MODE_GENERIC; // Generic is HayBox's DInput
     if (tournament)

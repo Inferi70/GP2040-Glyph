@@ -196,12 +196,15 @@ static void testSettings()
     CHECK(options.profiles[0].tournament && !options.profiles[1].tournament);
     CHECK(options.profiles[Smash64Index].lastInputMode == INPUT_MODE_SWITCH_PRO);
 
-    // The Ruleset allows one button per output
-    uint64_t used = 0;
-    for (const uint8_t function : options.profiles[0].buttons.bytes) {
-        CHECK(function == 0 || !(used >> function & 1));
-        used |= uint64_t{1} << function;
-    }
+    // The Ruleset allows one button per output, so a second one turns Tournament off
+    CHECK(buttonsFollowRuleset(options.profiles[0]) && hasRuleset(options.profiles[0]) && !hasRuleset(options.profiles[1]));
+    static GlyphOptions remapped = options;
+    setFunction(remapped.profiles[0], RF16, Function::Turbo); // MB2 has it too, but it does nothing
+    initOptions(remapped);
+    CHECK(remapped.profiles[0].tournament);
+    setFunction(remapped.profiles[0], RF16, Function::B1);
+    initOptions(remapped);
+    CHECK(!remapped.profiles[0].tournament);
 
     // Edits survive saving and loading
     options.activeProfile = 3;
