@@ -1,0 +1,121 @@
+#include "addons/glyph_input.h"
+
+#include "drivermanager.h"
+#include "gamepad.h"
+#include "glyph/matrix.h"
+#include "storagemanager.h"
+
+void GlyphInput::setup() {
+    if (GLYPH_MATRIX_INPUT_ENABLED)
+        glyph::setupMatrix();
+    findTriggerPins();
+}
+
+// Upstream only starts turbo and macros from pins. Nothing is connected to the
+// ones mapped here; preprocess() presses them.
+void GlyphInput::findTriggerPins() {
+    static constexpr GpioAction actions[] = { GpioAction::BUTTON_PRESS_TURBO,
+        GpioAction::BUTTON_PRESS_MACRO_1, GpioAction::BUTTON_PRESS_MACRO_2, GpioAction::BUTTON_PRESS_MACRO_3,
+        GpioAction::BUTTON_PRESS_MACRO_4, GpioAction::BUTTON_PRESS_MACRO_5, GpioAction::BUTTON_PRESS_MACRO_6 };
+
+    GpioMappingInfo* pinMappings = Storage::getInstance().getProfilePinMappings();
+    allTriggerPins = 0;
+    for (uint8_t i = 0; i < 7; i++) {
+        triggerPins[i] = 0;
+        for (Pin_t pin = 0; pin < (Pin_t)NUM_BANK0_GPIOS; pin++) {
+            if (pinMappings[pin].action == actions[i])
+                triggerPins[i] |= Mask_t{1} << pin;
+        }
+        allTriggerPins |= triggerPins[i];
+    }
+}
+
+void GlyphInput::preprocess() {
+    Gamepad * gamepad = Storage::getInstance().GetGamepad();
+    const GamepadOptions& options = gamepad->getOptions();
+    const GlyphOptions& glyphOptions = Storage::getInstance().getConfig().glyphOptions;
+    const GlyphProfile& profile = glyphOptions.profiles[glyphOptions.activeProfile];
+    const InputMode mode = DriverManager::getInstance().getInputMode();
+
+    if (activeProfile != glyphOptions.activeProfile) {
+        activeProfile = glyphOptions.activeProfile;
+        resolver.reset();
+    }
+    tournament = profile.tournament;
+
+    const uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
+    output = resolver.resolve(profile, pressed);
+    buttons = glyph::buttonsForMode(output.buttons, mode, options.switchProControllerType);
+    gamepad->hasAnalogTriggers = profile.analogTriggers && glyph::sendsAnalogTriggers(mode);
+
+    // Replacing the readings also hides noise on the unconnected pins
+    gamepad->debouncedGpio &= ~allTriggerPins;
+    if (!tournament) {
+        for (uint8_t i = 0; i < 7; i++) {
+            if (output.triggers >> i & 1)
+                gamepad->debouncedGpio |= triggerPins[i];
+        }
+    }
+
+    // Gamepad::read() has just centered the sticks for the current driver
+    idleLeftX = gamepad->state.lx;
+    idleLeftY = gamepad->state.ly;
+    idleRightX = gamepad->state.rx;
+    idleRightY = gamepad->state.ry;
+
+    if (!tournament)
+        writeButtons(gamepad);
+}
+
+// The sticks wait until now because upstream centers one when its hotkey has
+// set the D-pad to act as that stick
+void GlyphInput::process() {
+    if (!tournament)
+        writeSticks(Storage::getInstance().GetGamepad());
+}
+
+void GlyphInput::finish() {
+    Gamepad * gamepad = Storage::getInstance().GetGamepad();
+    if (tournament) {
+        gamepad->state.lx = idleLeftX;
+        gamepad->state.ly = idleLeftY;
+        gamepad->state.rx = idleRightX;
+        gamepad->state.ry = idleRightY;
+        writeButtons(gamepad);
+        writeSticks(gamepad);
+        // Upstream never sends opposite directions in these modes
+        if (Gamepad::socdRequiresCleaning(gamepad->getOptions())) {
+            for (const uint8_t pair : { GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN, GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT }) {
+                if ((gamepad->state.dpad & pair) == pair)
+                    gamepad->state.dpad &= ~pair;
+            }
+        }
+        return;
+    }
+
+    // Turbo and macros only release the button of a trigger
+    if ((buttons & GAMEPAD_MASK_L2) && !gamepad->pressedL2()) gamepad->state.lt = 0;
+    if ((buttons & GAMEPAD_MASK_R2) && !gamepad->pressedR2()) gamepad->state.rt = 0;
+}
+
+void GlyphInput::writeButtons(Gamepad* gamepad) {
+    gamepad->state.buttons = buttons;
+    gamepad->state.dpad = output.dpad;
+    gamepad->state.dpadOriginal = output.dpad;
+    gamepad->state.aux = output.fn ? AUX_MASK_FUNCTION : 0;
+    gamepad->state.lt = gamepad->hasAnalogTriggers ? output.leftTrigger : 0;
+    gamepad->state.rt = gamepad->hasAnalogTriggers ? output.rightTrigger : 0;
+}
+
+// Leaves a stick alone if we have nothing for it or upstream has moved it
+void GlyphInput::writeSticks(Gamepad* gamepad) {
+    GamepadState& state = gamepad->state;
+    if (state.lx == idleLeftX && state.ly == idleLeftY) {
+        if (output.leftX != 0) state.lx = glyph::stickX(output.leftX);
+        if (output.leftY != 0) state.ly = glyph::stickY(output.leftY);
+    }
+    if (state.rx == idleRightX && state.ry == idleRightY) {
+        if (output.cX != 0) state.rx = glyph::stickX(output.cX);
+        if (output.cY != 0) state.ry = glyph::stickY(output.cY);
+    }
+}

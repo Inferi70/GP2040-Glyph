@@ -243,8 +243,69 @@ static void testSettings()
     CHECK(loaded.activeProfile == 0);
 }
 
+static void testUpstreamOutput()
+{
+    // Turbo is on MB2 in every built-in Profile; macros can be assigned
+    for (uint8_t i = 0; i < BuiltInProfileCount; i++)
+        CHECK(once(builtInProfile(i), {MB2}).triggers == 1 && once(builtInProfile(i), {MB2}).buttons == 0);
+    GlyphProfile brawl = builtInProfile(BrawlIndex);
+    setFunction(brawl, RF13, Function::Macro1);
+    setFunction(brawl, RF14, Function::Macro6);
+    CHECK(once(brawl, {RF13, RF14}).triggers == (1 << 1 | 1 << 6));
+
+    // A, B, X, Y keep their names on the Switch, where upstream has B1 as B
+    const auto pro = SWITCH_PRO_CONTROLLER_TYPE_PRO;
+    const auto move = [](uint32_t buttons, InputMode mode, SwitchProControllerType type) {
+        return buttonsForMode(buttons, mode, type);
+    };
+    for (const InputMode mode : {INPUT_MODE_SWITCH, INPUT_MODE_SWITCH_PRO, INPUT_MODE_SWITCH2_PRO}) {
+        CHECK(move(GAMEPAD_MASK_B1 | GAMEPAD_MASK_L2, mode, pro) == (GAMEPAD_MASK_B2 | GAMEPAD_MASK_L2));
+        CHECK(move(GAMEPAD_MASK_B2 | GAMEPAD_MASK_B3, mode, pro) == (GAMEPAD_MASK_B1 | GAMEPAD_MASK_B4));
+        CHECK(move(GAMEPAD_MASK_B4, mode, pro) == GAMEPAD_MASK_B3);
+    }
+    CHECK(move(GAMEPAD_MASK_B1 | GAMEPAD_MASK_B3, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_N64) ==
+        (GAMEPAD_MASK_B2 | GAMEPAD_MASK_B3));
+    CHECK(move(GAMEPAD_MASK_B1, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_GENESIS) == GAMEPAD_MASK_B1);
+    CHECK(move(0xFFFFFFFF, INPUT_MODE_XINPUT, pro) == 0xFFFFFFFF);
+
+    // Generic: HayBox's button numbers, through upstream's HIDDriver, which swaps the first three
+    const uint32_t haybox[] = {GAMEPAD_MASK_B2, GAMEPAD_MASK_B1, GAMEPAD_MASK_B4, GAMEPAD_MASK_B3, GAMEPAD_MASK_R1,
+        GAMEPAD_MASK_R2, GAMEPAD_MASK_L1, GAMEPAD_MASK_L2, GAMEPAD_MASK_S1, GAMEPAD_MASK_S2, GAMEPAD_MASK_R3,
+        GAMEPAD_MASK_L3, GAMEPAD_MASK_A1};
+    const uint32_t driver[] = {GAMEPAD_MASK_B3, GAMEPAD_MASK_B1, GAMEPAD_MASK_B2, GAMEPAD_MASK_B4, GAMEPAD_MASK_L1,
+        GAMEPAD_MASK_R1, GAMEPAD_MASK_L2, GAMEPAD_MASK_R2, GAMEPAD_MASK_S1, GAMEPAD_MASK_S2, GAMEPAD_MASK_L3,
+        GAMEPAD_MASK_R3, GAMEPAD_MASK_A1};
+    for (size_t i = 0; i < sizeof(haybox) / sizeof(haybox[0]); i++)
+        CHECK(move(haybox[i], INPUT_MODE_GENERIC, pro) == driver[i]);
+
+    CHECK(sendsAnalogTriggers(INPUT_MODE_XINPUT) && !sendsAnalogTriggers(INPUT_MODE_SWITCH_PRO));
+
+    // Sticks: HayBox's byte exactly, and HayBox's XInput value after upstream's conversion
+    for (int value = -126; value <= 126; value++) {
+        CHECK(stickX(value) >> 8 == 128 + value && stickY(value) >> 8 == 255 - (128 + value));
+        CHECK(static_cast<int16_t>(stickX(value) - 32768) == value * 65535 / 255 + 128);
+        CHECK(static_cast<int16_t>(static_cast<int16_t>(~stickY(value)) - 32768) == value * 65535 / 255 + 128);
+    }
+    CHECK(stickX(-127) == 0 && stickX(127) == 0xFFFF && stickY(-127) == 0xFFFF && stickY(127) == 0);
+}
+
+static void testDebounce()
+{
+    Debouncer debouncer;
+    const uint64_t a = buttonMask(LF1), b = buttonMask(MB7);
+    CHECK(debouncer.update(a, 100, 5000) == a); // at once, also on the first scan
+    CHECK(debouncer.update(0, 5099, 5000) == a); // bounce
+    CHECK(debouncer.update(b, 5099, 5000) == (a | b)); // each button on its own
+    CHECK(debouncer.update(b, 5100, 5000) == b);
+    CHECK(debouncer.update(a | b, 5101, 0) == b);
+    CHECK(debouncer.update(a | b, 10100, 0) == (a | b));
+    CHECK(debouncer.update(0, 10100, 0) == 0);
+}
+
 int main()
 {
+    testUpstreamOutput();
+    testDebounce();
     testRemaps();
     testOppositeDirections();
     testSticks();

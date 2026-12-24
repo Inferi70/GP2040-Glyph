@@ -1,7 +1,7 @@
 /*
  * Glyph MK6 board definition for GP2040-CE.
  *
- * The button matrix is scanned by the GlyphMatrixInput addon, so the matrix,
+ * The button matrix is scanned by the GlyphInput addon, so the matrix,
  * OLED, LED, and legacy console pins are reserved from GP2040's normal
  * one-GPIO-per-button mapper.
  */
@@ -39,6 +39,18 @@
 #define GPIO_PIN_24 GpioAction::ASSIGNED_TO_ADDON // Matrix row 2
 #define GPIO_PIN_25 GpioAction::ASSIGNED_TO_ADDON // Matrix row 1
 #define GPIO_PIN_26 GpioAction::ASSIGNED_TO_ADDON // Matrix row 0
+
+// Nothing is connected to these. GlyphInput presses them for turbo and macros.
+#define GPIO_PIN_00 GpioAction::BUTTON_PRESS_TURBO
+#define GPIO_PIN_01 GpioAction::BUTTON_PRESS_MACRO_1
+#define GPIO_PIN_06 GpioAction::BUTTON_PRESS_MACRO_2
+#define GPIO_PIN_07 GpioAction::BUTTON_PRESS_MACRO_3
+#define GPIO_PIN_27 GpioAction::BUTTON_PRESS_MACRO_4
+#define GPIO_PIN_28 GpioAction::BUTTON_PRESS_MACRO_5
+#define GPIO_PIN_29 GpioAction::BUTTON_PRESS_MACRO_6
+
+#define TURBO_ENABLED 1
+#define DEFAULT_SOCD_MODE SOCD_MODE_BYPASS // each Profile cleans its own directions
 
 // Keyboard fallback. The matrix addon is responsible for gamepad input.
 #define KEY_DPAD_UP     HID_KEY_ARROW_UP
@@ -94,6 +106,5 @@
 #define DEFAULT_PS5AUTHENTICATION_TYPE INPUT_MODE_AUTH_TYPE_NONE
 
 #define GLYPH_MATRIX_INPUT_ENABLED 1
-#define GLYPH_MATRIX_DEBOUNCE_MS 5
 
 #endif

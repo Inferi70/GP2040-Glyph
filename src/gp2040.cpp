@@ -39,6 +39,7 @@
 #include "addons/he_trigger.h"
 #include "addons/tg16_input.h"
 #include "addons/slider_profile.h"
+#include "addons/glyph_input.h"
 
 // Pico includes
 #include "pico/bootrom.h"
@@ -126,6 +127,9 @@ void GP2040::setup() {
 	addons.LoadAddon(new RotaryEncoderInput());
 	addons.LoadAddon(new PCF8575Addon());
 	addons.LoadAddon(new TG16padInput());
+	GlyphInput* glyph = new GlyphInput();
+	if (addons.LoadAddon(glyph))
+		glyphInput = glyph;
 
 	// Input override addons
 	addons.LoadAddon(new AbsoluteAnalogAddon()); // Overrides analog stick input
@@ -308,6 +312,10 @@ void __not_in_flash_func(GP2040::run)() {
 				heTriggerAddon->configModeProcess();
 				processedGamepad->state.heTriggers = gamepad->state.heTriggers;
 			}
+			if (glyphInput) {
+				glyphInput->preprocess();
+				glyphInput->finish();
+			}
 			inputDriver->process(gamepad);
 			rebootHotkeys.process(gamepad, configMode);
 			checkSaveRebootState();
@@ -323,6 +331,8 @@ void __not_in_flash_func(GP2040::run)() {
 		addons.ProcessAddons();
 
 		gamepad->hotkey(); 	// check for MPGS hotkeys
+		if (glyphInput)
+			glyphInput->finish();
 		rebootHotkeys.process(gamepad, configMode);
 
 		checkProcessedState(processedGamepad->state, gamepad->state);
@@ -432,6 +442,8 @@ GP2040::BootAction GP2040::getButtonMappedBootAction() {
 
 	// Process for add-ons
 	addons.ProcessAddons();
+	if (glyphInput)
+		glyphInput->finish();
 
 	// Copy Processed Gamepad for Core1 (race condition otherwise)
 	memcpy(&processedGamepad->state, &gamepad->state, sizeof(GamepadState));

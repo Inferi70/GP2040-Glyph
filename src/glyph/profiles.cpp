@@ -25,7 +25,7 @@ constexpr Binding kPlatform[] = {
     {RT3, F::CStickLeft}, {RT2, F::CStickDown}, {RT5, F::CStickRight}, {RT4, F::CStickUp},
     {RT1, F::B1}, {RF1, F::B2}, {RF2, F::B3}, {RF6, F::B4}, {RF3, F::R1}, {LF4, F::L2}, {RF5, F::R2},
     {LT1, F::ModX}, {LT2, F::ModY},
-    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+    {MB2, F::Turbo}, {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
 };
 
 // Each output has one button only, as the Ruleset requires
@@ -56,7 +56,7 @@ constexpr Binding kSmash64[] = {
     {LT6, F::DpadUp},
     {RT1, F::B1}, {RF1, F::B2}, {RF3, F::R1}, {LF4, F::L2}, {RF5, F::R2},
     {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
-    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+    {MB2, F::Turbo}, {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
 };
 
 constexpr Binding kSplitFgc[] = {
@@ -64,7 +64,7 @@ constexpr Binding kSplitFgc[] = {
     {RF1, F::B3}, {RF2, F::B1}, {RF3, F::B2}, {RF4, F::R1},
     {RF5, F::L2}, {RF6, F::B4}, {RF7, F::L1}, {RF8, F::R2},
     {LF5, F::L3}, {RF9, F::R3}, {RT1, F::R3},
-    {LT1, F::A1}, {MB5, F::Fn}, {MB6, F::S1}, {MB7, F::S2},
+    {LT1, F::A1}, {MB2, F::Turbo}, {MB5, F::Fn}, {MB6, F::S1}, {MB7, F::S2},
 };
 
 constexpr Binding kFgc[] = {
@@ -74,7 +74,7 @@ constexpr Binding kFgc[] = {
     {RF1, F::B1}, {RF2, F::B2}, {RF3, F::R2}, {RF4, F::L2},
     {RF5, F::B3}, {RF6, F::B4}, {RF7, F::R1}, {RF8, F::L1},
     {LT2, F::L3}, {RT1, F::R3},
-    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+    {MB2, F::Turbo}, {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
 };
 
 // Diagonals are listed as: no C button, C-right, C-up, C-left, C-down
@@ -492,6 +492,7 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
 
     Output output;
     output.fn = on(F::Fn);
+    output.triggers = (active >> static_cast<uint8_t>(F::Turbo)) & 0x7F;
     output.buttons = (active >> static_cast<uint8_t>(F::B1)) & 0xFFFF;              // B1 to A4 are bits 0 to 15
     output.buttons |= ((active >> static_cast<uint8_t>(F::E1)) & 0xFFF) * GAMEPAD_MASK_E1; // E1 to E12 are bits 20 to 31
 
@@ -580,6 +581,69 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
     if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
 
     return output;
+}
+
+uint32_t buttonsForMode(uint32_t buttons, InputMode mode, SwitchProControllerType type)
+{
+    struct Move { uint32_t from, to; };
+    static constexpr Move kFaceButtons[] = {
+        {GAMEPAD_MASK_B1, GAMEPAD_MASK_B2}, {GAMEPAD_MASK_B2, GAMEPAD_MASK_B1},
+        {GAMEPAD_MASK_B3, GAMEPAD_MASK_B4}, {GAMEPAD_MASK_B4, GAMEPAD_MASK_B3},
+    };
+    static constexpr Move kGeneric[] = { // HayBox's DInput order
+        {GAMEPAD_MASK_B2, GAMEPAD_MASK_B3}, {GAMEPAD_MASK_B3, GAMEPAD_MASK_B4}, {GAMEPAD_MASK_B4, GAMEPAD_MASK_B2},
+        {GAMEPAD_MASK_R1, GAMEPAD_MASK_L1}, {GAMEPAD_MASK_R2, GAMEPAD_MASK_R1},
+        {GAMEPAD_MASK_L1, GAMEPAD_MASK_L2}, {GAMEPAD_MASK_L2, GAMEPAD_MASK_R2},
+        {GAMEPAD_MASK_L3, GAMEPAD_MASK_R3}, {GAMEPAD_MASK_R3, GAMEPAD_MASK_L3},
+    };
+
+    const Move* moves = kFaceButtons;
+    size_t count = 0;
+    switch (mode) {
+        case INPUT_MODE_SWITCH:
+        case INPUT_MODE_SWITCH2_PRO:
+            count = 4;
+            break;
+        case INPUT_MODE_SWITCH_PRO:
+            if (type == SWITCH_PRO_CONTROLLER_TYPE_N64)
+                count = 2; // B3 and B4 are C buttons
+            else if (type != SWITCH_PRO_CONTROLLER_TYPE_GENESIS && type != SWITCH_PRO_CONTROLLER_TYPE_MEGA_DRIVE)
+                count = 4;
+            break;
+        case INPUT_MODE_GENERIC:
+            moves = kGeneric;
+            count = sizeof(kGeneric) / sizeof(kGeneric[0]);
+            break;
+        default:
+            break;
+    }
+
+    uint32_t result = buttons;
+    for (size_t i = 0; i < count; i++)
+        result &= ~moves[i].from;
+    for (size_t i = 0; i < count; i++) {
+        if (buttons & moves[i].from)
+            result |= moves[i].to;
+    }
+    return result;
+}
+
+bool sendsAnalogTriggers(InputMode mode)
+{
+    return mode != INPUT_MODE_SWITCH && mode != INPUT_MODE_SWITCH_PRO && mode != INPUT_MODE_GENERIC &&
+        mode != INPUT_MODE_NEOGEO && mode != INPUT_MODE_PSCLASSIC;
+}
+
+uint64_t Debouncer::update(uint64_t reading, uint64_t nowUs, uint32_t delayUs)
+{
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        const uint64_t mask = buttonMask(static_cast<Button>(button));
+        if (((reading ^ pressed) & mask) && nowUs >= lockedUntil[button]) {
+            pressed ^= mask;
+            lockedUntil[button] = nowUs + delayUs;
+        }
+    }
+    return pressed;
 }
 
 } // namespace glyph

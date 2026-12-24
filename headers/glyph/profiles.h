@@ -36,6 +36,7 @@ enum class Function : uint8_t {
     ModX, ModY,
     LightShield, MidShield,
     Fn,
+    Turbo, Macro1, Macro2, Macro3, Macro4, Macro5, Macro6, // upstream's add-ons
     Count,
 };
 
@@ -94,6 +95,7 @@ struct Output {
     uint32_t buttons = 0; // GAMEPAD_MASK_*
     uint8_t dpad = 0;     // GAMEPAD_MASK_UP etc.
     bool fn = false;
+    uint8_t triggers = 0; // bit 0 is Turbo, bits 1 to 6 are Macro1 to Macro6
     int8_t leftX = 0, leftY = 0, cX = 0, cY = 0; // -127 to 127, up and right positive
     uint8_t leftTrigger = 0, rightTrigger = 0;
 };
@@ -110,6 +112,30 @@ private:
     int8_t clean(const GlyphProfile& profile, SocdAxis axis, bool positive, bool negative);
 
     int8_t last[SocdAxisCount] = {};
+};
+
+// Moves buttons so that A, B, X and Y, or the generic button numbers, reach the
+// host as they do from HayBox. Upstream goes by position instead.
+uint32_t buttonsForMode(uint32_t buttons, InputMode mode, SwitchProControllerType type);
+
+// False where upstream's driver turns any analog value into a full press. There,
+// like HayBox, only a full press counts.
+bool sendsAnalogTriggers(InputMode mode);
+
+// A stick value other than 0 as upstream's 16-bit axis, which points down for y.
+// Its upper byte is HayBox's coordinate, so converting back does not round.
+constexpr uint16_t stickX(int8_t value) { return (128 + (value == -127 ? -128 : value)) * 257; }
+constexpr uint16_t stickY(int8_t value) { return (127 - (value == -127 ? -128 : value)) * 257; }
+
+// HayBox's debounce: a change counts at once, then that button is ignored for a while.
+class Debouncer
+{
+public:
+    uint64_t update(uint64_t reading, uint64_t nowUs, uint32_t delayUs);
+
+private:
+    uint64_t pressed = 0;
+    uint64_t lockedUntil[ButtonCount] = {};
 };
 
 constexpr uint8_t BuiltInProfileCount = 8;
