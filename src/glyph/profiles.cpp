@@ -473,6 +473,16 @@ int8_t ProfileResolver::clean(const GlyphProfile& profile, SocdAxis axis, bool p
     }
 }
 
+uint64_t activeFunctions(const GlyphProfile& profile, uint64_t pressed)
+{
+    uint64_t active = 0;
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (pressed & buttonMask(static_cast<Button>(button)))
+            active |= uint64_t{1} << profile.buttons.bytes[button];
+    }
+    return active;
+}
+
 Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
 {
     StickValues sticks;
@@ -483,11 +493,7 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
         sticks.modXDiagonalShieldB = kWiderShieldB;
     }
 
-    uint64_t active = 0;
-    for (uint8_t button = 0; button < ButtonCount; button++) {
-        if (pressed & buttonMask(static_cast<Button>(button)))
-            active |= uint64_t{1} << profile.buttons.bytes[button];
-    }
+    const uint64_t active = activeFunctions(profile, pressed);
     const auto on = [active](Function function) { return (active >> static_cast<uint8_t>(function) & 1) != 0; };
 
     Output output;

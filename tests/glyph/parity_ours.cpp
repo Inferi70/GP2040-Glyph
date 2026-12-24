@@ -1,9 +1,12 @@
 #include "parity_ours.h"
 
-#include "glyph/profiles.h"
+#include "glyph/melee_ruleset.h"
 
 static GlyphProfile profile;
 static glyph::ProfileResolver resolver;
+static glyph::MeleeRuleset ruleset;
+
+static_assert(OursSampleUs == glyph::MeleeRuleset::kSampleUs);
 
 void oursStart(int index, bool wider)
 {
@@ -20,11 +23,18 @@ void oursLastInputWins()
     }
 }
 
-Pad oursResolve(uint64_t b)
+// HayBox leaves gaps: LF at 0, RF at 16, LT at 32, RT at 40, MB at 48
+static uint64_t pressedButtons(uint64_t b)
 {
-    // HayBox leaves gaps: LF at 0, RF at 16, LT at 32, RT at 40, MB at 48
-    const uint64_t pressed = (b & 0xFF) << glyph::LF1 | (b >> 16 & 0xFFFF) << glyph::RF1 | (b >> 32 & 0x3F) << glyph::LT1 |
+    return (b & 0xFF) << glyph::LF1 | (b >> 16 & 0xFFFF) << glyph::RF1 | (b >> 32 & 0x3F) << glyph::LT1 |
         (b >> 40 & 0x1F) << glyph::RT1 | (b >> 48 & 0x7F) << glyph::MB1;
-    const glyph::Output out = resolver.resolve(profile, pressed);
+}
+
+static Pad toPad(const glyph::Output& out)
+{
     return {out.leftX, out.leftY, out.cX, out.cY, out.leftTrigger, out.rightTrigger, out.buttons, out.dpad};
 }
+
+Pad oursResolve(uint64_t b) { return toPad(resolver.resolve(profile, pressedButtons(b))); }
+
+Pad oursStep(uint64_t b, uint64_t nowUs) { return toPad(ruleset.step(profile, pressedButtons(b), nowUs)); }

@@ -22,11 +22,7 @@ int main()
         uint64_t theirs = 0;
         for (int i = 0; i < count; i++)
             theirs |= (bits >> i & 1) << buttons[i];
-        // The Glyph has Start and the D-pad on other buttons
-        const uint64_t moved = uint64_t{1} << MB1 | uint64_t{1} << MB2 | uint64_t{1} << MB3;
-        const uint64_t ours = (theirs & ~moved) | uint64_t{on(theirs, MB1)} << MB7 | uint64_t{on(theirs, MB2)} << LF6 |
-            uint64_t{on(theirs, MB3)} << LF8;
-        check(run(mode, theirs), oursResolve(ours), theirs);
+        check(run(mode, theirs), oursResolve(onGlyph(theirs)), theirs);
     }
     printf("%llu states compared, %d differences\n", 1ull << count, failures);
     return failures != 0;

@@ -100,6 +100,9 @@ struct Output {
     uint8_t leftTrigger = 0, rightTrigger = 0;
 };
 
+// The functions of the pressed buttons, as bits numbered like Function
+uint64_t activeFunctions(const GlyphProfile& profile, uint64_t pressed);
+
 // Applies one Profile. Keeps the opposite-direction history between calls, so
 // call reset() when the Profile changes.
 class ProfileResolver
@@ -121,6 +124,10 @@ uint32_t buttonsForMode(uint32_t buttons, InputMode mode, SwitchProControllerTyp
 // False where upstream's driver turns any analog value into a full press. There,
 // like HayBox, only a full press counts.
 bool sendsAnalogTriggers(InputMode mode);
+
+// A stick value as upstream's 16-bit axis, exactly as HayBox sends it.
+constexpr uint16_t exactStickX(int8_t value) { return (128 + value) * 257; }
+constexpr uint16_t exactStickY(int8_t value) { return (127 - value) * 257; }
 
 // A stick value other than 0 as upstream's 16-bit axis, which points down for y.
 // Its upper byte is HayBox's coordinate, so converting back does not round.

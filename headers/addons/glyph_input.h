@@ -2,7 +2,7 @@
 #define _GlyphInput_H
 
 #include "BoardConfig.h"
-#include "glyph/profiles.h"
+#include "glyph/melee_ruleset.h"
 #include "gpaddon.h"
 
 #ifndef GLYPH_MATRIX_INPUT_ENABLED
@@ -15,7 +15,7 @@
 //
 // Tournament off: the result is written before upstream's add-ons run, so turbo,
 // macros and hotkeys act on it. Tournament on: they get nothing, and finish()
-// writes the result after them.
+// writes the Ruleset's result after them.
 class GlyphInput : public GPAddon {
 public:
     virtual bool available() { return GLYPH_MATRIX_INPUT_ENABLED; }
@@ -34,10 +34,12 @@ private:
 
     glyph::Debouncer debouncer;
     glyph::ProfileResolver resolver;
+    glyph::MeleeRuleset ruleset;
     glyph::Output output;
     uint32_t buttons = 0; // output.buttons, moved for the current input mode
     uint32_t activeProfile = 0;
     bool tournament = false;
+    bool genesisUsb = false; // a mode the firmware Genesis allows has too
     uint16_t idleLeftX = 0, idleLeftY = 0, idleRightX = 0, idleRightY = 0;
 
     Mask_t triggerPins[7] = {}; // for each bit of Output::triggers

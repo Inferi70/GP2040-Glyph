@@ -287,6 +287,7 @@ static void testUpstreamOutput()
         CHECK(static_cast<int16_t>(static_cast<int16_t>(~stickY(value)) - 32768) == value * 65535 / 255 + 128);
     }
     CHECK(stickX(-127) == 0 && stickX(127) == 0xFFFF && stickY(-127) == 0xFFFF && stickY(127) == 0);
+    CHECK(exactStickX(-127) == 1 * 257 && exactStickX(0) == 128 * 257 && exactStickY(0) == 127 * 257 && exactStickY(-127) == 254 * 257);
 }
 
 static void testDebounce()
