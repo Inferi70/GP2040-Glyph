@@ -37,6 +37,7 @@ static uint32_t statusWords[StatusSize], originWords[OriginSize], reportWords[Re
 
 static CommandReader reader;
 static volatile uint32_t lastByteUs;
+static uint32_t lastFallUs; // as noticed by recover()
 static volatile bool consoleSeen;
 static bool running;
 static uint programOffset;
@@ -142,7 +143,13 @@ static void stop() {
 // After noise or an unknown command, waits for a pause and starts over
 static void recover() {
     const uint32_t interrupts = save_and_disable_interrupts();
-    if (reader.waiting() && time_us_32() - lastByteUs > kQuietUs) {
+    // The pin remembers that it fell. Without this, a command that has begun but
+    // has no whole byte yet would be read from its middle.
+    if (io_bank0_hw->intr[(kPin & 31) / 8] & (GPIO_IRQ_EDGE_FALL << (kPin % 8 * 4))) {
+        io_bank0_hw->intr[(kPin & 31) / 8] = GPIO_IRQ_EDGE_FALL << (kPin % 8 * 4);
+        lastFallUs = time_us_32();
+    }
+    if (reader.waiting() && time_us_32() - lastByteUs > kQuietUs && time_us_32() - lastFallUs > kQuietUs) {
         reader = CommandReader();
         restart(joybus_offset_read);
     }
