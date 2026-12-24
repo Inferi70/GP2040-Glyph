@@ -33,7 +33,7 @@ void GlyphPlayScreen::drawButtons(GPGFX* renderer, uint64_t shown, uint64_t pres
     }
 }
 
-static std::string upperCase(std::string text) {
+std::string GlyphPlayScreen::upperCase(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return toupper(c); });
     return text;
 }
@@ -48,6 +48,11 @@ void GlyphPlayScreen::drawScreen() {
     getRenderer()->drawText(0, 0, upperCase(profile.name).substr(0, kColumns - 1 - plug.size()));
     getRenderer()->drawText(kColumns - plug.size(), 0, plug);
 
+    if (glyph::status.tournament)
+        getRenderer()->drawText(0, 7, "TOURNAMENT");
+
+    if (!options.buttonViewer)
+        return;
     uint64_t used = 0;
     for (uint8_t button = 0; button < glyph::ButtonCount; button++) {
         if (profile.buttons.bytes[button] != static_cast<uint8_t>(glyph::Function::None))
@@ -55,7 +60,4 @@ void GlyphPlayScreen::drawScreen() {
     }
     const uint64_t pressed = glyph::status.pressed;
     drawButtons(getRenderer(), used | pressed, pressed);
-
-    if (glyph::status.tournament)
-        getRenderer()->drawText(0, 7, "TOURNAMENT");
 }

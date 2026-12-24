@@ -3,6 +3,7 @@
 
 #include "BoardConfig.h"
 #include "glyph/melee_ruleset.h"
+#include "glyph/menu_buttons.h"
 #include "gpaddon.h"
 
 #ifndef GLYPH_MATRIX_INPUT_ENABLED
@@ -27,12 +28,23 @@ public:
     virtual std::string name() { return GlyphInputName; }
 
     void finish(); // GP2040 calls this after every add-on and hotkey
+
+    // Writing to flash stops everything for almost half a second, so on a
+    // console saves wait until the menu closes
+    bool canSave() const { return !console || closing == Closing::Saving; }
 private:
+    enum class Closing : uint8_t { No, Saving, Waiting };
+
+    uint64_t updateMenu(uint64_t pressed);
     void findTriggerPins();
     void writeButtons(Gamepad* gamepad);
     void writeSticks(Gamepad* gamepad);
 
     glyph::Debouncer debouncer;
+    glyph::MenuButtons menuButtons;
+    Closing closing = Closing::No;
+    uint64_t closedAt = 0;
+    uint64_t ignored = 0; // buttons pressed in the menu, until they are released
     glyph::ProfileResolver resolver;
     glyph::MeleeRuleset ruleset;
     glyph::Output output;

@@ -1,3 +1,4 @@
+#include "glyph/menu_buttons.h"
 #include "glyph/profiles.h"
 
 #include "gamepad/GamepadState.h"
@@ -195,6 +196,9 @@ static void testSettings()
     CHECK(strcmp(options.profiles[0].name, "Melee") == 0);
     CHECK(options.profiles[0].tournament && !options.profiles[1].tournament);
     CHECK(options.profiles[Smash64Index].lastInputMode == INPUT_MODE_SWITCH_PRO);
+    CHECK(options.profiles[Smash64Index].lastInputType == SWITCH_PRO_CONTROLLER_TYPE_N64);
+    CHECK(options.profiles[0].lastInputMode == INPUT_MODE_CONFIG); // never used
+    CHECK(options.buttonViewer);
 
     // The Ruleset allows one button per output, so a second one turns Tournament off
     CHECK(buttonsFollowRuleset(options.profiles[0]) && hasRuleset(options.profiles[0]) && !hasRuleset(options.profiles[1]));
@@ -244,6 +248,61 @@ static void testSettings()
     CHECK(damaged.wavedash == static_cast<uint8_t>(Wavedash::Legacy));
     CHECK(loaded.profiles[1].game == static_cast<uint8_t>(Game::Melee));
     CHECK(loaded.activeProfile == 0);
+}
+
+static void testReset()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    // Split FGC and FGC are the same game, but each gets its own buttons back
+    for (const uint8_t index : {SplitFgcIndex, FgcIndex}) {
+        setFunction(options.profiles[index], RF1, Function::Fn);
+        resetProfile(options, index);
+        const GlyphProfile fresh = builtInProfile(index);
+        CHECK(memcmp(options.profiles[index].buttons.bytes, fresh.buttons.bytes, sizeof(fresh.buttons.bytes)) == 0);
+    }
+    // The name and the last plug stay
+    GlyphProfile& melee = options.profiles[0];
+    strcpy(melee.name, "Mine");
+    melee.lastInputMode = INPUT_MODE_PS4;
+    melee.tournament = false;
+    melee.wavedash = 1;
+    resetProfile(options, 0);
+    CHECK(strcmp(melee.name, "Mine") == 0 && melee.lastInputMode == INPUT_MODE_PS4 && melee.tournament && melee.wavedash == 0);
+    // A custom Profile gets the values of its game
+    options.profiles[options.profiles_count++] = builtInProfile(BrawlIndex);
+    setFunction(options.profiles[BuiltInProfileCount], RT1, Function::None);
+    resetProfile(options, BuiltInProfileCount);
+    CHECK(options.profiles[BuiltInProfileCount].buttons.bytes[RT1] == static_cast<uint8_t>(Function::B1));
+}
+
+static void testMenuButtons()
+{
+    using A = GpioAction;
+    MenuButtons menu;
+    const uint64_t mb1 = buttonMask(MB1), mb2 = buttonMask(MB2), mb3 = buttonMask(MB3), mb4 = buttonMask(MB4);
+    // Opens after half a second, once
+    CHECK(menu.update(mb1, false, 1000) == A::NONE);
+    CHECK(menu.update(mb1, false, 500999) == A::NONE);
+    CHECK(menu.update(mb1, false, 501000) == A::MENU_NAVIGATION_TOGGLE);
+    CHECK(menu.update(mb1, false, 501001) == A::NONE && menu.update(mb1, false, 5000000) == A::NONE);
+    // Still held while the menu opens: not Back
+    CHECK(menu.update(mb1, true, 5000001) == A::NONE && menu.update(mb1, true, 9000000) == A::NONE);
+    CHECK(menu.update(0, true, 9000001) == A::NONE);
+    CHECK(menu.update(mb4, true, 9000002) == A::MENU_NAVIGATION_SELECT && menu.update(mb4, true, 9900000) == A::NONE);
+    // Down repeats while it is held, and Up takes over from it
+    CHECK(menu.update(mb3, true, 10000000) == A::MENU_NAVIGATION_DOWN);
+    CHECK(menu.update(mb3, true, 10399999) == A::NONE && menu.update(mb3, true, 10400000) == A::MENU_NAVIGATION_DOWN);
+    CHECK(menu.update(mb3, true, 10479999) == A::NONE && menu.update(mb3, true, 10480000) == A::MENU_NAVIGATION_DOWN);
+    CHECK(menu.update(mb3 | mb2, true, 10480001) == A::MENU_NAVIGATION_UP);
+    CHECK(menu.update(mb2, true, 10480002) == A::NONE && menu.update(mb2, true, 10880001) == A::MENU_NAVIGATION_UP);
+    CHECK(menu.update(0, true, 10880002) == A::NONE && menu.update(0, true, 20000000) == A::NONE);
+    // Back closes the menu; holding on does not open it again, nor does a tap or holding MB2
+    CHECK(menu.update(mb1, true, 20000001) == A::MENU_NAVIGATION_BACK);
+    CHECK(menu.update(mb1, false, 20000002) == A::NONE && menu.update(mb1, false, 30000000) == A::NONE);
+    CHECK(menu.update(0, false, 30000001) == A::NONE && menu.update(mb1, false, 30000002) == A::NONE);
+    CHECK(menu.update(0, false, 30100000) == A::NONE && menu.update(mb2, false, 30200000) == A::NONE);
+    CHECK(menu.update(mb2, false, 40000000) == A::NONE);
 }
 
 static void testUpstreamOutput()
@@ -314,6 +373,8 @@ int main()
     testOppositeDirections();
     testSticks();
     testSettings();
+    testReset();
+    testMenuButtons();
     printf("glyphOptions: up to %d bytes, Config: up to %d bytes\n", (int)GlyphOptions_size, (int)Config_size);
     printf("%d failures\n", failures);
     return failures != 0;

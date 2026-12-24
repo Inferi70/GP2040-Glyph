@@ -44,6 +44,9 @@ static void testCommands()
 
     // Half a command
     CHECK(send(reader, {0x40, 0x03}) == Reply::None && reader.waiting());
+    // After missed bytes nothing is answered
+    reader.lose();
+    CHECK(send(reader, {0x00, 0x00, 0x40, 0x03, 0x00}) == Reply::None && reader.waiting());
 
     // Only the probes are answered on an N64, and nothing after its first own command
     for (const uint8_t command : {0x01, 0x02, 0x03}) { // poll, read and write the pak

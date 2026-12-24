@@ -1,6 +1,8 @@
 #include "addons/glyph_input.h"
 
 #include "drivermanager.h"
+#include "eventmanager.h"
+#include "FlashPROM.h"
 #include "gamepad.h"
 #include "glyph/matrix.h"
 #include "glyph/status.h"
@@ -33,6 +35,34 @@ void GlyphInput::findTriggerPins() {
     }
 }
 
+// Sends the menu buttons to the screen. Returns the buttons for the game: none while the menu shows.
+uint64_t GlyphInput::updateMenu(uint64_t pressed) {
+    using glyph::Menu;
+    volatile Menu& menu = glyph::status.menu;
+    const uint64_t now = getMicro();
+
+    const GpioAction action = menuButtons.update(pressed, menu == Menu::Open, now);
+    if (action != GpioAction::NONE)
+        EventManager::getInstance().triggerEvent(new GPMenuNavigateEvent(action));
+
+    if (menu != Menu::Closing) {
+        closing = Closing::No;
+    } else if (closing == Closing::No) {
+        closing = Closing::Saving; // for this pass
+        closedAt = 0;
+    } else {
+        // The flash is written by a timer, a moment after the save
+        closing = Closing::Waiting;
+        if (closedAt == 0)
+            closedAt = now + (EEPROM_WRITE_WAIT + 5) * 1000;
+        else if (now >= closedAt)
+            menu = Menu::Closed;
+    }
+
+    ignored = menu == Menu::Closed ? ignored & pressed : ignored | pressed;
+    return pressed & ~ignored;
+}
+
 void GlyphInput::preprocess() {
     Gamepad * gamepad = Storage::getInstance().GetGamepad();
     const GamepadOptions& options = gamepad->getOptions();
@@ -48,8 +78,10 @@ void GlyphInput::preprocess() {
         ruleset = glyph::MeleeRuleset(); // what happened before it was turned off no longer counts
     glyph::status.tournament = tournament = profile.tournament;
 
-    const uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
+    uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
     glyph::status.pressed = pressed;
+    if (mode != INPUT_MODE_CONFIG) // it has a screen of its own
+        pressed = updateMenu(pressed);
     console = mode == INPUT_MODE_GAMECUBE;
     genesisMode = console || mode == INPUT_MODE_XINPUT || mode == INPUT_MODE_GENERIC; // Generic is HayBox's DInput
     if (tournament)
@@ -101,6 +133,16 @@ void GlyphInput::finish() {
                     gamepad->state.dpad &= ~pair;
             }
         }
+        return;
+    }
+
+    // A macro may still be running
+    if (glyph::status.menu != glyph::Menu::Closed) {
+        writeButtons(gamepad);
+        gamepad->state.lx = idleLeftX;
+        gamepad->state.ly = idleLeftY;
+        gamepad->state.rx = idleRightX;
+        gamepad->state.ry = idleRightY;
         return;
     }
 

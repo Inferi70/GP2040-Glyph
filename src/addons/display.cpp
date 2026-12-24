@@ -16,6 +16,7 @@
 #include "class/hid/hid.h"
 #include "addons/glyph_input.h"
 #include "glyph/status.h"
+#include "ui/screens/GlyphMenuScreen.h"
 #include "ui/screens/GlyphPlayScreen.h"
 
 bool DisplayAddon::available() {
@@ -120,7 +121,10 @@ bool DisplayAddon::updateDisplayScreen() {
             gpScreen = new SplashScreen(gpDisplay);
             break;
         case MAIN_MENU:
-            gpScreen = new MainMenuScreen(gpDisplay);
+            if (GLYPH_MATRIX_INPUT_ENABLED)
+                gpScreen = new GlyphMenuScreen(gpDisplay);
+            else
+                gpScreen = new MainMenuScreen(gpDisplay);
             break;
         case BUTTONS:
             if (GLYPH_MATRIX_INPUT_ENABLED)
@@ -284,6 +288,8 @@ void DisplayAddon::handleMenuNavigation(GPEvent* e) {
         } else if (currDisplayMode == MAIN_MENU) {
             nextDisplayMode = BUTTONS;
         }
+    } else if (GLYPH_MATRIX_INPUT_ENABLED) {
+        GlyphMenuScreen::navigate(((GPMenuNavigateEvent*)e)->menuAction);
     } else if (currDisplayMode == MAIN_MENU) {
         ((MainMenuScreen*)gpScreen)->updateEventMenuNavigation(((GPMenuNavigateEvent*)e)->menuAction);
     }

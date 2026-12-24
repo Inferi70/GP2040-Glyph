@@ -8,6 +8,7 @@
 #include "hardware/pio.h"
 #include "hardware/sync.h"
 #include "hardware/timer.h"
+#include "hardware/watchdog.h"
 
 #include "joybus.pio.h"
 #include "ws2812.pio.h"
@@ -58,6 +59,14 @@ static __force_inline void restart(uint entry) {
 
 // Everything in here must be in RAM or inlined
 static void __no_inline_not_in_flash_func(onByte)() {
+    // More than one command piles up while a save holds up interrupts. They are
+    // long over, and a reply now could run into the next one.
+    if (pio_sm_is_rx_fifo_full(JOYBUS_PIO, kStateMachine)) {
+        lastByteUs = timer_hw->timerawl;
+        reader.lose();
+        restart(joybus_offset_read);
+        return;
+    }
     while (!pio_sm_is_rx_fifo_empty(JOYBUS_PIO, kStateMachine)) {
         const Reply reply = reader.take(pio_sm_get(JOYBUS_PIO, kStateMachine));
         const uint32_t start = timer_hw->timerawl;
@@ -140,11 +149,23 @@ static void recover() {
     restore_interrupts(interrupts);
 }
 
+// Survives a restart but not unplugging. The SDK uses registers 4 to 7.
+static io_rw_32& restartRequest = watchdog_hw->scratch[0];
+static constexpr uint32_t kUseAfterRestart = 0x6c79ce01;
+
+void GameCubeDriver::useAfterRestart() {
+    restartRequest = kUseAfterRestart;
+}
+
 bool GameCubeDriver::detect() {
     if constexpr (CONSOLE_JOYBUS_DATA_PIN < 0)
         return false;
 
     start();
+    if (restartRequest == kUseAfterRestart) {
+        restartRequest = 0;
+        return true;
+    }
     const absolute_time_t end = make_timeout_time_ms(kDetectMs);
     while (!consoleSeen && !time_reached(end))
         recover();

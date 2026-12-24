@@ -647,7 +647,8 @@ void __not_in_flash_func(GP2040::checkProcessedState)(const GamepadState& prevSt
 }
 
 void GP2040::checkSaveRebootState() {
-	if (saveRequested) {
+	const bool rebooting = rebootRequested || !is_nil_time(rebootDelayTimeout);
+	if (saveRequested && (rebooting || glyphInput == nullptr || glyphInput->canSave())) {
 		saveRequested = false;
 		Storage::getInstance().save(forceSave);
 	}

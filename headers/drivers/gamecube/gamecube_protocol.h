@@ -41,6 +41,9 @@ public:
         return command == Poll ? Reply::Report : Reply::Origin;
     }
 
+    // Bytes were missed: ignore everything until the line is quiet
+    __attribute__((always_inline)) void lose() { lost = true; }
+
     // True in the middle of a command, or after something unknown. Then only a
     // quiet line shows where the next command starts.
     bool waiting() const { return lost || received != 0; }

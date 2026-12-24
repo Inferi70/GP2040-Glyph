@@ -1083,7 +1083,7 @@ message GlyphProfile
     optional string name = 1 [(nanopb).max_length = 16];
     optional uint32 game = 2 [(nanopb).int_size = IS_8];
     optional bool tournament = 3;
-    optional InputMode lastInputMode = 4;
+    optional InputMode lastInputMode = 4; // what it was last plugged into; INPUT_MODE_CONFIG if it was never used
     optional bool analogTriggers = 5;
     optional bytes buttons = 6 [(nanopb).max_size = 42]; // a Function for each button
     optional bytes socd = 7 [(nanopb).max_size = 6]; // a SOCDAxisMode for each SocdAxis
@@ -1091,12 +1091,14 @@ message GlyphProfile
     optional bytes palette = 9 [(nanopb).max_size = 48]; // 16 RGB colors
     optional bytes buttonColors = 10 [(nanopb).max_size = 21]; // a palette index for each button, 4 bits each
     optional uint32 wavedash = 11 [(nanopb).int_size = IS_8]; // Wavedash, used by Melee
+    optional uint32 lastInputType = 12 [(nanopb).int_size = IS_8]; // the controller type of a Switch mode
 }
 
 message GlyphOptions
 {
     optional uint32 activeProfile = 1 [(nanopb).int_size = IS_8];
     repeated GlyphProfile profiles = 2 [(nanopb).max_count = 20];
+    optional bool buttonViewer = 3; // on the playing screen
 }
 
 message Config

@@ -336,16 +336,21 @@ void repairBytes(bool& hasField, Field& field, const Field& fallback)
     hasField = true;
 }
 
+uint8_t firstBuiltIn(uint8_t game)
+{
+    uint8_t index = 0;
+    while (static_cast<uint8_t>(kBuiltIns[index].game) != game)
+        index++;
+    return index;
+}
+
 void repairProfile(GlyphProfile& profile)
 {
     if (!profile.has_game || profile.game >= static_cast<uint8_t>(Game::Count))
         profile.game = static_cast<uint8_t>(Game::Melee);
     profile.has_game = true;
 
-    uint8_t index = 0;
-    while (static_cast<uint8_t>(kBuiltIns[index].game) != profile.game)
-        index++;
-    const GlyphProfile fallback = builtInProfile(index);
+    const GlyphProfile fallback = builtInProfile(firstBuiltIn(profile.game));
 
     if (!profile.has_name)
         memcpy(profile.name, fallback.name, sizeof(profile.name));
@@ -356,6 +361,9 @@ void repairProfile(GlyphProfile& profile)
     if (!profile.has_lastInputMode)
         profile.lastInputMode = fallback.lastInputMode;
     profile.has_lastInputMode = true;
+    if (!profile.has_lastInputType)
+        profile.lastInputType = fallback.lastInputType;
+    profile.has_lastInputType = true;
     if (!profile.has_analogTriggers)
         profile.analogTriggers = fallback.analogTriggers;
     profile.has_analogTriggers = true;
@@ -397,8 +405,12 @@ GlyphProfile builtInProfile(uint8_t index)
     profile.has_tournament = true;
     profile.tournament = source.game == Game::Melee;
     profile.has_lastInputMode = true;
-    // Smash64 is meant for the Switch's N64 controller, which is a Switch Pro type
-    profile.lastInputMode = source.game == Game::Smash64 ? INPUT_MODE_SWITCH_PRO : INPUT_MODE_XINPUT;
+    profile.lastInputMode = INPUT_MODE_CONFIG;
+    profile.has_lastInputType = true;
+    if (source.game == Game::Smash64) { // meant for the Switch's N64 controller
+        profile.lastInputMode = INPUT_MODE_SWITCH_PRO;
+        profile.lastInputType = SWITCH_PRO_CONTROLLER_TYPE_N64;
+    }
     profile.has_analogTriggers = true;
     profile.analogTriggers = source.analogTriggers;
 
@@ -454,6 +466,17 @@ bool buttonsFollowRuleset(const GlyphProfile& profile)
     return true;
 }
 
+void resetProfile(GlyphOptions& options, uint8_t index)
+{
+    GlyphProfile& profile = options.profiles[index];
+    const bool builtIn = index < BuiltInProfileCount && static_cast<uint8_t>(kBuiltIns[index].game) == profile.game;
+    GlyphProfile fresh = builtInProfile(builtIn ? index : firstBuiltIn(profile.game));
+    memcpy(fresh.name, profile.name, sizeof(fresh.name));
+    fresh.lastInputMode = profile.lastInputMode;
+    fresh.lastInputType = profile.lastInputType;
+    profile = fresh;
+}
+
 void initOptions(GlyphOptions& options)
 {
     if (options.profiles_count == 0) {
@@ -467,6 +490,9 @@ void initOptions(GlyphOptions& options)
     if (!options.has_activeProfile || options.activeProfile >= options.profiles_count)
         options.activeProfile = 0;
     options.has_activeProfile = true;
+    if (!options.has_buttonViewer)
+        options.buttonViewer = true;
+    options.has_buttonViewer = true;
 }
 
 // Returns 1, -1 or 0 for one axis. Upstream's cleaner cannot be used here: it

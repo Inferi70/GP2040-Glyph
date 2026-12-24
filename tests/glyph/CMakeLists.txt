@@ -27,6 +27,7 @@ compile_proto()
 add_library(glyph
     ${REPO}/src/glyph/profiles.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp
+    ${REPO}/src/glyph/menu_buttons.cpp
     ${REPO}/src/drivers/gamecube/gamecube_protocol.cpp
     ${PROTO_OUTPUT_DIR}/config.pb.c
     ${PROTO_OUTPUT_DIR}/enums.pb.c

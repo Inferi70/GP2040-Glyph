@@ -18,6 +18,7 @@ class GlyphPlayScreen : public GPScreen {
 
         // Draws the buttons in `shown` where they are on the Glyph, the pressed ones filled
         static void drawButtons(GPGFX* renderer, uint64_t shown, uint64_t pressed);
+        static std::string upperCase(std::string text);
     protected:
         virtual void drawScreen();
 };

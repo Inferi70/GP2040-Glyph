@@ -154,6 +154,9 @@ inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == sta
 // The Ruleset allows one button for each output. Everything else it enforces itself.
 bool buttonsFollowRuleset(const GlyphProfile& profile);
 
+// Back to how it came, except its name and what it was last plugged into
+void resetProfile(GlyphOptions& options, uint8_t index);
+
 // Adds the built-in Profiles to empty options and replaces anything invalid.
 void initOptions(GlyphOptions& options);
 

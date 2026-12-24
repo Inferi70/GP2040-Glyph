@@ -13,6 +13,10 @@
 // newest report, so a reply never waits for the main loop.
 class GameCubeDriver : public GPDriver {
 public:
+    // The next restart uses this driver whether there is a console or not. The
+    // one after that, or plugging in again, listens as usual.
+    static void useAfterRestart();
+
     // Listens for a console. If there is one it is answered from here on.
     static bool detect();
 

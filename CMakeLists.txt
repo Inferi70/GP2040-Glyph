@@ -257,6 +257,7 @@ src/display/ui/elements/GPShape.cpp
 src/display/ui/elements/GPSprite.cpp
 src/display/ui/screens/ButtonLayoutScreen.cpp
 src/display/ui/screens/ConfigScreen.cpp
+src/display/ui/screens/GlyphMenuScreen.cpp
 src/display/ui/screens/GlyphPlayScreen.cpp
 src/display/ui/screens/MainMenuScreen.cpp
 src/display/ui/screens/PinViewerScreen.cpp
@@ -283,6 +284,7 @@ src/config_legacy.cpp
 src/config_utils.cpp
 src/glyph/matrix.cpp
 src/glyph/melee_ruleset.cpp
+src/glyph/menu_buttons.cpp
 src/glyph/profiles.cpp
 src/webconfig.cpp
 src/addons/absolute_analog.cpp
