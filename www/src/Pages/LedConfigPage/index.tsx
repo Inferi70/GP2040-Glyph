@@ -30,6 +30,7 @@ import useLedStore, {
 	MAX_NON_BUTTON_LIGHT_COLOR_INDEXES,
 } from '../../Store/useLedStore';
 import useLightsPresetsStore from '../../Store/useLightsPresetsStore';
+import useGlyphStore from '../../Store/useGlyphStore';
 import Section from '../../Components/Section';
 import FormControl from '../../Components/FormControl';
 import FormSelect from '../../Components/FormSelect';
@@ -52,6 +53,7 @@ import LightCoordsSection from './LightCoordsSection';
 import ButtonLayoutPreview from './ButtonLayoutPreview';
 import ImportLayout from './ImportLayout';
 import { getProfileError, GRID_SIZE } from './ledFormUtils';
+import LedPageNote from '../Glyph/LedPageNote';
 
 const GPIO_PIN_LENGTH =
 	boards[import.meta.env.VITE_GP2040_BOARD as keyof typeof boards].maxPin + 1;
@@ -325,6 +327,7 @@ export default function LedConfigPage() {
 	const selectedProfile = useLedStore((state) => state.selectedProfile);
 	const loading = useLedStore((state) => state.loading);
 	const initialized = useLedStore((state) => state.initialized);
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
 	const [layouteMode, setLayouteMode] = useState(false);
 	const [saveMessage, setSaveMessage] = useState('');
 
@@ -1163,7 +1166,7 @@ export default function LedConfigPage() {
 
 												<hr />
 
-												<Row>
+												<Row hidden={isGlyph}>
 													<Col md={6}>
 														<p>
 															{t(`LedConfigPage:theme.layout-mode-description`)}
@@ -1185,7 +1188,9 @@ export default function LedConfigPage() {
 													</Col>
 												</Row>
 												<hr />
-												{layouteMode ? (
+												{isGlyph ? (
+													<LedPageNote />
+												) : layouteMode ? (
 													<LightCoordsSection
 														errors={errors}
 														values={values}

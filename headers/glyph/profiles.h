@@ -148,6 +148,7 @@ private:
 
 constexpr uint8_t BuiltInProfileCount = 8;
 GlyphProfile builtInProfile(uint8_t index);
+uint8_t firstBuiltIn(uint8_t game); // the game must be valid
 
 // MB2 to MB7 have no light
 constexpr bool hasLight(uint8_t button) { return button <= MB1; }

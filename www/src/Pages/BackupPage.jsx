@@ -7,6 +7,11 @@ import cloneDeep from 'lodash/cloneDeep';
 
 import Section from '../Components/Section';
 import WebApi from '../Services/WebApi';
+import useGlyphStore, {
+	getGlyphOptions,
+	setGlyphOptions,
+} from '../Store/useGlyphStore';
+import Refusal from './Glyph/Refusal';
 
 const FILE_EXTENSION = '.gp2040';
 const FILENAME = 'gp2040ce_backup_{DATE}' + FILE_EXTENSION;
@@ -68,7 +73,16 @@ const API_BINDING = {
 	// "example":	{get: WebApi.getNewAPI,			set: WebApi.setNewAPI},
 };
 
+const GLYPH_API_BINDING = {
+	...API_BINDING,
+	glyph: { get: getGlyphOptions, set: setGlyphOptions },
+};
+
 export default function BackupPage() {
+	const { isGlyph, load: loadGlyph } = useGlyphStore();
+	const apiBinding = isGlyph ? GLYPH_API_BINDING : API_BINDING;
+	const [glyphRefusal, setGlyphRefusal] = useState(null);
+
 	const inputFileSelect = useRef();
 
 	const [optionState, setOptionStateData] = useState({});
@@ -85,20 +99,32 @@ export default function BackupPage() {
 	useEffect(() => {
 		async function fetchData() {
 			let exportData = {};
-			for (const [key, func] of Object.entries(API_BINDING)) {
+			for (const [key, func] of Object.entries(apiBinding)) {
 				exportData[key] = await func.get(setLoading);
 			}
-			setOptionStateData(exportData);
+			setOptionStateData((prev) => ({ ...prev, ...exportData }));
 		}
 		fetchData();
 
 		let defaults = {};
-		for (const [key] of Object.entries(API_BINDING)) {
+		for (const [key] of Object.entries(apiBinding)) {
 			defaults[key] = true;
 		}
 		setImportOptions(defaults);
 		setExportOptions(defaults);
-	}, []);
+	}, [apiBinding]);
+
+	// The Glyph takes all of it or nothing, and says why not
+	const restoreGlyph = async (options) => {
+		const reply = await setGlyphOptions(options);
+		if (!reply.success) {
+			setLoadMessage('');
+			setGlyphRefusal({ reply, options });
+		}
+		await loadGlyph(); // the Glyph page may still have the old ones
+		const glyph = await getGlyphOptions();
+		setOptionStateData((prev) => ({ ...prev, glyph }));
+	};
 
 	const validateValues = (data, nextData) => {
 		// Handle array cases - always use backup data for arrays to allow clearing
@@ -110,11 +136,12 @@ export default function BackupPage() {
 	};
 
 	const setOptionsToAPIStorage = async (options) => {
-		for (const [key, func] of Object.entries(API_BINDING)) {
+		setGlyphRefusal(null);
+		for (const [key, func] of Object.entries(apiBinding)) {
 			const values = options[key];
 			if (values) {
 				try {
-					await func.set(values);
+					await (key === 'glyph' ? restoreGlyph : func.set)(values);
 				} catch (error) {
 					setNoticeMessage(`Failed to set ${key} options: ${error.message}`);
 				}
@@ -184,7 +211,11 @@ export default function BackupPage() {
 			let filteredData = {};
 			for (const [key, value] of Object.entries(importOptions)) {
 				if (value && fileData[key] !== undefined) {
-					const validData = validateValues(optionState[key], fileData[key]);
+					// The Glyph's Profiles are not mixed with the ones it has now
+					const validData =
+						key === 'glyph'
+							? fileData[key]
+							: validateValues(optionState[key], fileData[key]);
 					filteredData[key] = validData;
 				}
 			}
@@ -216,7 +247,7 @@ export default function BackupPage() {
 				<Col>
 					<Form.Group className={'row mb-3'}>
 						<div className={'col'}>
-							{Object.entries(API_BINDING).map(([key]) => (
+							{Object.entries(apiBinding).map(([key]) => (
 								<Form.Check
 									id={`export_${key}`}
 									key={`export_${key}`}
@@ -259,13 +290,26 @@ export default function BackupPage() {
 				</Col>
 			</Section>
 			<Section title={t('BackupPage:load-header-text')}>
+				{glyphRefusal && (
+					<Refusal
+						reply={glyphRefusal.reply}
+						name={
+							glyphRefusal.options.profiles?.[glyphRefusal.reply.profile]?.name
+						}
+						onTurnOff={() => {
+							const options = cloneDeep(glyphRefusal.options);
+							options.profiles[glyphRefusal.reply.profile].tournament = false;
+							setOptionsToAPIStorage({ glyph: options });
+						}}
+					/>
+				)}
 				<div className="alert alert-warning">
 					{t(`BackupPage:pin-version-warning-text`)}
 				</div>
 				<Col>
 					<Form.Group className={'row mb-3'}>
 						<div className={'col'}>
-							{Object.entries(API_BINDING).map(([key]) => (
+							{Object.entries(apiBinding).map(([key]) => (
 								<Form.Check
 									id={`import_${key}`}
 									key={`import_${key}`}

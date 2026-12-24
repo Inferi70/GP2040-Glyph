@@ -24,8 +24,14 @@ set(PICO_PLATFORM rp2040)
 include(${REPO}/compile_proto.cmake)
 compile_proto()
 
+# The same release as the firmware's
+include(FetchContent)
+FetchContent_Declare(ArduinoJson GIT_REPOSITORY https://github.com/bblanchon/ArduinoJson.git GIT_TAG v6.21.2)
+FetchContent_MakeAvailable(ArduinoJson)
+
 add_library(glyph
     ${REPO}/src/glyph/profiles.cpp
+    ${REPO}/src/glyph/glyph_web.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp
     ${REPO}/src/glyph/menu_buttons.cpp
     ${REPO}/src/drivers/gamecube/gamecube_protocol.cpp
@@ -36,11 +42,18 @@ add_library(glyph
     ${REPO}/lib/nanopb/pb_encode.c
 )
 target_include_directories(glyph PUBLIC ${REPO}/headers ${REPO}/headers/gamepad ${REPO}/lib/nanopb ${PROTO_OUTPUT_DIR})
+target_link_libraries(glyph PRIVATE ArduinoJson)
 target_compile_options(glyph PRIVATE -Wall -Wextra)
 
 add_executable(profiles_test profiles_test.cpp)
 target_link_libraries(profiles_test glyph)
 add_test(NAME profiles COMMAND profiles_test)
+
+add_executable(web_test web_test.cpp)
+target_link_libraries(web_test glyph)
+add_test(NAME web COMMAND web_test)
+add_executable(web_dev web_dev.cpp) # for the web config's development server
+target_link_libraries(web_dev glyph)
 
 add_executable(gamecube_test gamecube_test.cpp)
 target_link_libraries(gamecube_test glyph)

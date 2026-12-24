@@ -18,5 +18,6 @@ export default {
 	'api-profileKeyboard-text': 'Profile Keyboard Mappings',
 	'api-addons-text': 'Add-Ons',
 	'api-heTrigger-text': 'Hall Effect Trigger',
+	'api-glyph-text': 'Glyph Profiles',
 	'api-splash-text': 'Splash Image',
 };

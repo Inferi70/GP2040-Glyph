@@ -346,14 +346,6 @@ void repairBytes(bool& hasField, Field& field, const Field& fallback)
     hasField = true;
 }
 
-uint8_t firstBuiltIn(uint8_t game)
-{
-    uint8_t index = 0;
-    while (static_cast<uint8_t>(kBuiltIns[index].game) != game)
-        index++;
-    return index;
-}
-
 void repairProfile(GlyphProfile& profile)
 {
     if (!profile.has_game || profile.game >= static_cast<uint8_t>(Game::Count))
@@ -403,6 +395,14 @@ void repairProfile(GlyphProfile& profile)
 }
 
 } // namespace
+
+uint8_t firstBuiltIn(uint8_t game)
+{
+    uint8_t index = 0;
+    while (static_cast<uint8_t>(kBuiltIns[index].game) != game)
+        index++;
+    return index;
+}
 
 GlyphProfile builtInProfile(uint8_t index)
 {
@@ -512,8 +512,13 @@ bool buttonsFollowRuleset(const GlyphProfile& profile)
 void resetProfile(GlyphOptions& options, uint8_t index)
 {
     GlyphProfile& profile = options.profiles[index];
-    const bool builtIn = index < BuiltInProfileCount && static_cast<uint8_t>(kBuiltIns[index].game) == profile.game;
-    GlyphProfile fresh = builtInProfile(builtIn ? index : firstBuiltIn(profile.game));
+    const auto suits = [&](uint8_t i) { return static_cast<uint8_t>(kBuiltIns[i].game) == profile.game; };
+    uint8_t source = index < BuiltInProfileCount && suits(index) ? index : firstBuiltIn(profile.game);
+    for (uint8_t i = 0; i < BuiltInProfileCount; i++) { // the web config can move Profiles
+        if (suits(i) && strcmp(kBuiltIns[i].name, profile.name) == 0)
+            source = i;
+    }
+    GlyphProfile fresh = builtInProfile(source);
     memcpy(fresh.name, profile.name, sizeof(fresh.name));
     fresh.lastInputMode = profile.lastInputMode;
     fresh.lastInputType = profile.lastInputType;

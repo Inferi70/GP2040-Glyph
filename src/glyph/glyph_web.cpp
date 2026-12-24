@@ -1,0 +1,236 @@
+#include "glyph/glyph_web.h"
+
+#include "base64.h"
+#include "glyph/profiles.h"
+#include "inputmodes.h"
+
+#include <ArduinoJson.h>
+
+#include <algorithm>
+#include <iterator>
+#include <memory>
+#include <string.h>
+
+namespace glyph
+{
+namespace
+{
+
+constexpr size_t kProfileFields = 13;
+
+template <typename Field>
+std::string encode(const Field& field)
+{
+    return Base64::Encode(reinterpret_cast<const char*>(field.bytes), sizeof(field.bytes));
+}
+
+bool isShield(size_t offset)
+{
+    return offset == offsetof(StickValues, lightShield) || offset == offsetof(StickValues, midShield);
+}
+
+// With Tournament on these are not used, but kept for when it is turned off
+const char* brokenValues(const GlyphProfile& profile)
+{
+    const GlyphProfile genesis = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Melee)));
+    if (memcmp(profile.socd.bytes, genesis.socd.bytes, sizeof(genesis.socd.bytes)) != 0)
+        return "ruleSocd";
+    for (const bool shields : {false, true}) {
+        for (size_t i = 0; i < sizeof(genesis.sticks.bytes); i++) {
+            if (isShield(i) == shields && profile.sticks.bytes[i] != genesis.sticks.bytes[i])
+                return shields ? "ruleShields" : "ruleSticks";
+        }
+    }
+    return nullptr;
+}
+
+std::string profileToJson(const GlyphProfile& profile)
+{
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(kProfileFields) + 400);
+    doc["name"] = profile.name;
+    doc["game"] = profile.game;
+    doc["tournament"] = profile.tournament;
+    doc["keepsOwnValues"] = profile.tournament && brokenValues(profile) != nullptr;
+    doc["lastInputMode"] = static_cast<uint8_t>(profile.lastInputMode);
+    doc["lastInputType"] = profile.lastInputType;
+    doc["analogTriggers"] = profile.analogTriggers;
+    doc["wavedash"] = profile.wavedash;
+    doc["buttons"] = encode(profile.buttons);
+    doc["socd"] = encode(profile.socd);
+    doc["sticks"] = encode(profile.sticks);
+    doc["palette"] = encode(profile.palette);
+    doc["buttonColors"] = encode(profile.buttonColors);
+    std::string json;
+    serializeJson(doc, json);
+    return json;
+}
+
+// The functions below leave a value alone if the JSON does not have it, and
+// return false if it has a wrong one
+
+bool read(JsonObjectConst json, const char* key, bool& value)
+{
+    if (!json.containsKey(key))
+        return true;
+    if (!json[key].is<bool>())
+        return false;
+    value = json[key];
+    return true;
+}
+
+template <typename Number>
+bool read(JsonObjectConst json, const char* key, uint32_t end, Number& value)
+{
+    if (!json.containsKey(key))
+        return true;
+    if (!json[key].is<uint32_t>() || json[key].as<uint32_t>() >= end)
+        return false;
+    value = json[key].as<uint32_t>();
+    return true;
+}
+
+template <typename Field>
+bool read(JsonObjectConst json, const char* key, Field& field)
+{
+    if (!json.containsKey(key))
+        return true;
+    const char* text = json[key];
+    std::string bytes;
+    if (text == nullptr || !Base64::Decode(text, strlen(text), bytes) || bytes.size() != sizeof(field.bytes))
+        return false;
+    memcpy(field.bytes, bytes.data(), sizeof(field.bytes));
+    return true;
+}
+
+bool readName(JsonObjectConst json, GlyphProfile& profile)
+{
+    if (!json.containsKey("name"))
+        return true;
+    const char* name = json["name"];
+    const size_t length = name != nullptr ? strlen(name) : 0;
+    if (length >= sizeof(profile.name) || !std::all_of(name, name + length, [](char c) { return c >= ' ' && c <= '~'; }) ||
+            std::all_of(name, name + length, [](char c) { return c == ' '; }))
+        return false;
+    strncpy(profile.name, name, sizeof(profile.name)); // also clears what is left of a longer name
+    return true;
+}
+
+bool socdIsRight(const GlyphProfile& profile)
+{
+    for (uint8_t axis = 0; axis < SocdAxisCount; axis++) {
+        const uint8_t mode = profile.socd.bytes[axis];
+        const bool vertical = axis % 2 == 0, dpad = axis == DpadVertical || axis == DpadHorizontal;
+        if (mode > SOCD_AXIS_MODE_UP_PRIORITY || (mode == SOCD_AXIS_MODE_UP_PRIORITY && !vertical) || (mode == SOCD_AXIS_MODE_OFF && !dpad))
+            return false;
+    }
+    return true;
+}
+
+bool sticksAreRight(const GlyphProfile& profile)
+{
+    // These have no less specific value to fall back on
+    static constexpr size_t needed[] = {offsetof(StickValues, up), offsetof(StickValues, down), offsetof(StickValues, left),
+        offsetof(StickValues, right), offsetof(StickValues, cStick), offsetof(StickValues, lightShield), offsetof(StickValues, midShield)};
+    const uint8_t* values = profile.sticks.bytes;
+    return std::all_of(values, values + sizeof(profile.sticks.bytes), [](uint8_t value) { return value <= 127; }) &&
+        std::none_of(std::begin(needed), std::end(needed), [&](size_t offset) { return values[offset] == 0; });
+}
+
+// Returns what is wrong, or nullptr
+const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
+{
+    uint8_t game = static_cast<uint8_t>(Game::Melee);
+    if (json.isNull())
+        return "profiles";
+    if (!read(json, "game", static_cast<uint32_t>(Game::Count), game))
+        return "game";
+    profile = builtInProfile(firstBuiltIn(game));
+
+    uint8_t mode = profile.lastInputMode;
+    bool keepsOwnValues = false;
+    if (!readName(json, profile)) return "name";
+    if (!read(json, "tournament", profile.tournament)) return "tournament";
+    if (!read(json, "keepsOwnValues", keepsOwnValues)) return "keepsOwnValues";
+    if (!read(json, "analogTriggers", profile.analogTriggers)) return "analogTriggers";
+    if (!read(json, "wavedash", static_cast<uint32_t>(Wavedash::Count), profile.wavedash)) return "wavedash";
+    if (!read(json, "lastInputType", 256, profile.lastInputType)) return "lastInputType";
+    if (!read(json, "lastInputMode", 256, mode) || inputModeAttributes(static_cast<InputMode>(mode)) == nullptr ||
+            mode == INPUT_MODE_GAMECUBE) // found by itself, so never remembered
+        return "lastInputMode";
+    profile.lastInputMode = static_cast<InputMode>(mode);
+
+    const auto& buttons = profile.buttons.bytes;
+    if (!read(json, "buttons", profile.buttons) || std::any_of(std::begin(buttons), std::end(buttons),
+            [](uint8_t function) { return function >= static_cast<uint8_t>(Function::Count); }))
+        return "buttons";
+    if (!read(json, "socd", profile.socd) || !socdIsRight(profile)) return "socd";
+    if (!read(json, "sticks", profile.sticks) || !sticksAreRight(profile)) return "sticks";
+    if (!read(json, "palette", profile.palette) || paletteColor(profile, 0) != 0) return "palette";
+    if (!read(json, "buttonColors", profile.buttonColors)) return "buttonColors";
+
+    if (!profile.tournament)
+        return nullptr;
+    if (!hasRuleset(profile))
+        return "ruleGame";
+    if (!buttonsFollowRuleset(profile))
+        return "ruleButtons";
+    return keepsOwnValues ? nullptr : brokenValues(profile);
+}
+
+} // namespace
+
+std::string optionsToJson(const GlyphOptions& options)
+{
+    std::string json = "{\"activeProfile\":" + std::to_string(options.activeProfile) +
+        ",\"buttonViewer\":" + (options.buttonViewer ? "true" : "false") + ",\"profiles\":[";
+    for (pb_size_t i = 0; i < options.profiles_count; i++)
+        json += (i > 0 ? "," : "") + profileToJson(options.profiles[i]);
+    return json + "]}";
+}
+
+std::string builtInsToJson()
+{
+    std::string json = "{\"profiles\":[";
+    for (uint8_t i = 0; i < BuiltInProfileCount; i++)
+        json += (i > 0 ? "," : "") + profileToJson(builtInProfile(i));
+    return json + "]}";
+}
+
+bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::string& reply)
+{
+    const auto refuse = [&](const char* error, int profile = -1) {
+        reply = std::string("{\"success\":false,\"error\":\"") + error + "\",\"profile\":" + std::to_string(profile) + "}";
+        return false;
+    };
+
+    // Text stays where it is, so this is for the structure only
+    constexpr size_t maxProfiles = std::size(GlyphOptions{}.profiles);
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(8) + JSON_ARRAY_SIZE(maxProfiles) + maxProfiles * JSON_OBJECT_SIZE(kProfileFields + 3));
+    if (deserializeJson(doc, json, length) != DeserializationError::Ok || !doc.is<JsonObject>())
+        return refuse("json");
+    const JsonObjectConst root = doc.as<JsonObjectConst>();
+    const JsonArrayConst profiles = root["profiles"];
+    if (profiles.isNull() || profiles.size() == 0 || profiles.size() > maxProfiles)
+        return refuse("profiles");
+
+    const std::unique_ptr<GlyphOptions> next(new GlyphOptions(options));
+    next->profiles_count = 0;
+    for (const JsonVariantConst profile : profiles) {
+        const char* error = readProfile(profile.as<JsonObjectConst>(), next->profiles[next->profiles_count]);
+        if (error != nullptr)
+            return refuse(error, next->profiles_count);
+        next->profiles_count++;
+    }
+    if (!root.containsKey("activeProfile"))
+        next->activeProfile = std::min<uint32_t>(next->activeProfile, next->profiles_count - 1);
+    if (!read(root, "activeProfile", next->profiles_count, next->activeProfile))
+        return refuse("activeProfile");
+    if (!read(root, "buttonViewer", next->buttonViewer))
+        return refuse("buttonViewer");
+
+    options = *next;
+    reply = "{\"success\":true}";
+    return true;
+}
+
+} // namespace glyph

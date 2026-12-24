@@ -10,6 +10,7 @@ import './Navigation.scss';
 import WebApi from '../Services/WebApi';
 import ColorScheme from './ColorScheme';
 import LanguageSelector from './LanguageSelector';
+import useGlyphStore from '../Store/useGlyphStore';
 
 const BOOT_MODES = {
 	GAMEPAD: 0,
@@ -19,6 +20,8 @@ const BOOT_MODES = {
 
 const Navigation = () => {
 	const { buttonLabels, setButtonLabels } = useContext(AppContext);
+
+	const isGlyph = useGlyphStore(({ isGlyph }) => isGlyph);
 
 	const [show, setShow] = useState(false);
 	const [isRebooting, setIsRebooting] = useState(null); // null because we want the button to assume untouched state
@@ -113,6 +116,11 @@ const Navigation = () => {
 						<NavDropdown.Item as={NavLink} eventKey={eventKey++} to="/backup">
 							{t('Navigation:backup-label')}
 						</NavDropdown.Item>
+						{isGlyph && (
+							<NavDropdown.Item as={NavLink} eventKey={eventKey++} to="/system">
+								{t('Navigation:system-label')}
+							</NavDropdown.Item>
+						)}
 						<NavDropdown.Item
 							as={NavLink}
 							eventKey={eventKey++}

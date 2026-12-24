@@ -22,5 +22,6 @@ export default {
 	'reboot-modal-label': 'Reboot?',
 	'reboot-modal-success': 'Done rebooting, this browser tab can now be closed.',
 	'resetSettings-label': 'Reset Settings',
+	'system-label': 'System',
 	'settings-label': 'Settings',
 };

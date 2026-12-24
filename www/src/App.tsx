@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 
 import { AppContextProvider } from './Contexts/AppContext';
@@ -5,6 +6,7 @@ import { AppContextProvider } from './Contexts/AppContext';
 import Navigation from './Components/Navigation';
 
 import HomePage from './Pages/HomePage';
+import GlyphPage from './Pages/Glyph';
 import PinMappingPage from './Pages/PinMapping';
 import PeripheralMappingPage from './Pages/PeripheralMappingPage';
 import ResetSettingsPage from './Pages/ResetSettingsPage';
@@ -18,15 +20,28 @@ import LedConfigPage from './Pages/LedConfigPage';
 
 import './App.scss';
 import BootModeMappingPage from './Pages/BootModeMapping';
+import useGlyphStore from './Store/useGlyphStore';
 
 const App = () => {
+	const { isGlyph, detect } = useGlyphStore();
+
+	useEffect(() => {
+		detect();
+	}, []);
+
 	return (
 		<AppContextProvider>
 			<Router>
 				<Navigation />
 				<div className="body-content container-lg">
 					<Routes>
-						<Route path="/" element={<HomePage />} />
+						{isGlyph !== undefined && (
+							<Route
+								path="/"
+								element={isGlyph ? <GlyphPage /> : <HomePage />}
+							/>
+						)}
+						{isGlyph && <Route path="/system" element={<HomePage />} />}
 						<Route path="/settings" element={<SettingsPage />} />
 						<Route path="/pin-mapping" element={<PinMappingPage />} />
 						<Route

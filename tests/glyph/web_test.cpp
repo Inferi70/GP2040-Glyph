@@ -1,0 +1,232 @@
+#include "glyph/glyph_web.h"
+#include "glyph/profiles.h"
+
+#include "base64.h"
+#include "gamepad/GamepadState.h"
+#include "pb_encode.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <string>
+
+using namespace glyph;
+
+static int failures = 0;
+
+#define CHECK(condition) \
+    do { \
+        if (!(condition)) { \
+            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+            failures++; \
+        } \
+    } while (0)
+
+static GlyphOptions fresh()
+{
+    GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    return options;
+}
+
+// As it is saved, because a struct also has unused bytes
+static std::string saved(const GlyphOptions& options)
+{
+    std::string bytes(GlyphOptions_size, '\0');
+    pb_ostream_t stream = pb_ostream_from_buffer(reinterpret_cast<pb_byte_t*>(bytes.data()), bytes.size());
+    CHECK(pb_encode(&stream, GlyphOptions_fields, &options));
+    bytes.resize(stream.bytes_written);
+    return bytes;
+}
+
+static bool same(const GlyphOptions& a, const GlyphOptions& b) { return saved(a) == saved(b); }
+
+static std::string send(GlyphOptions& options, std::string json)
+{
+    std::string reply;
+    const bool taken = optionsFromJson(options, json.data(), json.size(), reply);
+    CHECK(taken == (reply == "{\"success\":true}"));
+    return reply;
+}
+
+// Sends one Profile and says what is wrong with it, or "" if it was taken over
+static std::string wrong(const std::string& profile)
+{
+    GlyphOptions options = fresh();
+    options.activeProfile = 2;
+    const GlyphOptions before = options;
+    const std::string reply = send(options, "{\"profiles\":[{\"game\":1},{" + profile + "}]}");
+    if (reply == "{\"success\":true}")
+        return "";
+    CHECK(same(before, options)); // all or nothing
+    CHECK(reply.find("\"profile\":1}") != std::string::npos);
+    const size_t start = reply.find("\"error\":\"") + 9;
+    return reply.substr(start, reply.find('"', start) - start);
+}
+
+// A byte field with some bytes changed
+template <typename Field>
+static std::string bytes(const char* key, Field field, std::initializer_list<std::pair<int, int>> changes)
+{
+    for (const auto& change : changes)
+        field.bytes[change.first] = change.second;
+    return std::string("\"") + key + "\":\"" + Base64::Encode(reinterpret_cast<const char*>(field.bytes), sizeof(field.bytes)) + "\"";
+}
+
+static void testRoundTrip()
+{
+    GlyphOptions options = fresh();
+    options.profiles_count = 20;
+    for (uint8_t i = 8; i < 20; i++)
+        options.profiles[i] = builtInProfile(i % 8);
+    GlyphProfile& last = options.profiles[19];
+    strcpy(last.name, "\"Sixteen\\ long!\"");
+    last.lastInputMode = INPUT_MODE_SWITCH_PRO;
+    last.lastInputType = SWITCH_PRO_CONTROLLER_TYPE_N64;
+    last.analogTriggers = !last.analogTriggers;
+    last.wavedash = 1;
+    setButtonColor(last, RT5, 0x0320A0);
+    options.profiles[0].buttons.bytes[RF9] = static_cast<uint8_t>(Function::Macro6);
+    options.activeProfile = 19;
+    options.buttonViewer = false;
+
+    const std::string json = optionsToJson(options);
+    printf("20 Profiles: %d bytes of JSON\n", (int)json.size());
+    CHECK(json.size() < 15000); // the web server takes 16 KB
+    GlyphOptions restored = fresh();
+    CHECK(send(restored, json) == "{\"success\":true}");
+    CHECK(same(options, restored));
+    CHECK(optionsToJson(restored) == json);
+
+    // The built-in Profiles are the ones a new Glyph has
+    GlyphOptions builtIns = fresh();
+    CHECK(send(builtIns, builtInsToJson()) == "{\"success\":true}" && same(builtIns, fresh()));
+}
+
+static void testMissing()
+{
+    // What an older backup does not have stays as it came, or as it is
+    GlyphOptions options = fresh();
+    options.activeProfile = 7;
+    options.buttonViewer = false;
+    CHECK(send(options, "{\"profiles\":[{\"name\":\"Mine\",\"game\":2},{}],\"later\":[1,2]}") == "{\"success\":true}");
+    CHECK(options.profiles_count == 2 && options.activeProfile == 1 && !options.buttonViewer);
+    GlyphProfile ultimate = builtInProfile(2);
+    strncpy(ultimate.name, "Mine", sizeof(ultimate.name));
+    GlyphOptions expected = options;
+    expected.profiles[0] = ultimate;
+    expected.profiles[1] = builtInProfile(0);
+    CHECK(same(options, expected));
+
+    // Whatever was taken over survives the check at the next start
+    const GlyphOptions before = options;
+    initOptions(options);
+    CHECK(same(before, options));
+}
+
+static void testWrongFile()
+{
+    for (const char* json : {"", "{", "null", "[]", "42", "\"text\"", "{\"profiles\":[{}]", "{}", "{\"profiles\":{}}", "{\"profiles\":[]}",
+             "{\"profiles\":[1]}", "{\"profiles\":[null]}", "{\"profiles\":[[]]}", "{\"profiles\":[{}],\"activeProfile\":1}",
+             "{\"profiles\":[{}],\"activeProfile\":-1}", "{\"profiles\":[{}],\"activeProfile\":\"0\"}", "{\"profiles\":[{}],\"buttonViewer\":1}",
+             "[[[[[[[[[[[[[[[[[[[[[[", "{\"profiles\":[{\"name\":\"\\u00"}) {
+        GlyphOptions options = fresh();
+        options.activeProfile = 3;
+        const GlyphOptions before = options;
+        CHECK(send(options, json).find("\"success\":false") != std::string::npos);
+        CHECK(same(before, options));
+    }
+    GlyphOptions options = fresh();
+    std::string many = "{\"profiles\":[{}";
+    for (int i = 1; i < 20; i++)
+        many += ",{}";
+    CHECK(send(options, many + "]}") == "{\"success\":true}" && options.profiles_count == 20);
+    CHECK(send(options, many + ",{}]}") != "{\"success\":true}" && options.profiles_count == 20);
+
+    // Any single character changed, or the end missing: taken over whole or refused, and never a value the firmware cannot use
+    const std::string good = optionsToJson(fresh());
+    int refused = 0;
+    for (size_t i = 0; i < good.size(); i += 3) {
+        for (const char c : {'\0', '"', '9', '/', '}', '\\'}) {
+            std::string json = good;
+            json[i] = c;
+            options = fresh();
+            refused += send(options, json) != "{\"success\":true}";
+            const GlyphOptions before = options;
+            initOptions(options);
+            CHECK(same(before, options));
+        }
+        options = fresh();
+        CHECK(send(options, good.substr(0, i)) != "{\"success\":true}");
+    }
+    CHECK(refused > 1000);
+}
+
+static void testWrongValues()
+{
+    const GlyphProfile brawl = builtInProfile(1);
+    const std::string game = "\"game\":1,";
+    CHECK(wrong("") == "" && wrong(game + "\"name\":\"~ !\"") == "");
+    CHECK(wrong("\"game\":7") == "game" && wrong("\"game\":-1") == "game" && wrong("\"game\":\"1\"") == "game" && wrong("\"game\":null") == "game");
+    CHECK(wrong("\"name\":\"\"") == "name" && wrong("\"name\":\"  \"") == "name" && wrong("\"name\":5") == "name");
+    CHECK(wrong("\"name\":\"1234567890123456\"") == "" && wrong("\"name\":\"12345678901234567\"") == "name");
+    CHECK(wrong("\"name\":\"\xC3\xA9\"") == "name" && wrong("\"name\":\"a\\nb\"") == "name");
+    CHECK(wrong("\"tournament\":1") == "tournament" && wrong("\"analogTriggers\":\"true\"") == "analogTriggers");
+    CHECK(wrong("\"keepsOwnValues\":0") == "keepsOwnValues");
+    CHECK(wrong("\"wavedash\":1") == "" && wrong("\"wavedash\":2") == "wavedash" && wrong("\"wavedash\":0.5") == "wavedash");
+    CHECK(wrong("\"lastInputMode\":14") == "" && wrong("\"lastInputMode\":255") == "" && wrong("\"lastInputType\":256") == "lastInputType");
+    CHECK(wrong("\"lastInputMode\":100") == "lastInputMode" && wrong("\"lastInputMode\":18") == "lastInputMode" && wrong("\"lastInputMode\":356") == "lastInputMode");
+
+    CHECK(wrong(game + bytes("buttons", brawl.buttons, {{0, 52}})) == "" && wrong(game + bytes("buttons", brawl.buttons, {{41, 53}})) == "buttons");
+    CHECK(wrong("\"buttons\":\"AAAA\"") == "buttons" && wrong("\"buttons\":\"\"") == "buttons" && wrong("\"buttons\":[1,2]") == "buttons");
+    CHECK(wrong("\"socd\":\"AAAA====\"") == "socd" && wrong("\"socd\":\"AAAA*AAA\"") == "socd" && wrong("\"socd\":null") == "socd");
+    // Up Wins is for up and down, Send Both for the D-pad
+    CHECK(wrong(game + bytes("socd", brawl.socd, {{DpadVertical, SOCD_AXIS_MODE_UP_PRIORITY}, {DpadHorizontal, SOCD_AXIS_MODE_OFF}})) == "");
+    CHECK(wrong(game + bytes("socd", brawl.socd, {{DpadHorizontal, SOCD_AXIS_MODE_UP_PRIORITY}})) == "socd");
+    CHECK(wrong(game + bytes("socd", brawl.socd, {{LeftStickVertical, SOCD_AXIS_MODE_OFF}})) == "socd");
+    CHECK(wrong(game + bytes("socd", brawl.socd, {{CStickHorizontal, 5}})) == "socd");
+    const int up = offsetof(StickValues, up), side = offsetof(StickValues, modX), light = offsetof(StickValues, lightShield);
+    CHECK(wrong(game + bytes("sticks", brawl.sticks, {{up, 127}, {side, 0}, {light, 1}})) == "");
+    CHECK(wrong(game + bytes("sticks", brawl.sticks, {{side, 128}})) == "sticks");
+    CHECK(wrong(game + bytes("sticks", brawl.sticks, {{up, 0}})) == "sticks" && wrong(game + bytes("sticks", brawl.sticks, {{light, 0}})) == "sticks");
+    // The first color stays black
+    CHECK(wrong(bytes("palette", brawl.palette, {{3, 255}, {47, 255}})) == "" && wrong(bytes("palette", brawl.palette, {{2, 1}})) == "palette");
+    CHECK(wrong("\"buttonColors\":\"AAAA\"") == "buttonColors");
+}
+
+static void testTournament()
+{
+    const GlyphProfile melee = builtInProfile(0);
+    const std::string off = ",\"tournament\":false", kept = ",\"keepsOwnValues\":true";
+    CHECK(wrong("\"game\":1,\"tournament\":true") == "ruleGame" && wrong("\"game\":1,\"tournament\":true" + kept) == "ruleGame");
+
+    // RT1 is A already; macros and turbo may share, as they do nothing
+    const auto shared = bytes("buttons", melee.buttons, {{LT3, static_cast<int>(Function::B1)}});
+    CHECK(wrong(shared) == "ruleButtons" && wrong(shared + kept) == "ruleButtons" && wrong(shared + off) == "");
+    CHECK(wrong(bytes("buttons", melee.buttons, {{LT3, static_cast<int>(Function::Turbo)}})) == "");
+
+    const auto socd = bytes("socd", melee.socd, {{LeftStickHorizontal, SOCD_AXIS_MODE_LAST_WIN}});
+    const auto sticks = bytes("sticks", melee.sticks, {{offsetof(StickValues, modX), 60}});
+    const auto shields = bytes("sticks", melee.sticks, {{offsetof(StickValues, midShield), 95}});
+    CHECK(wrong(socd) == "ruleSocd" && wrong(sticks) == "ruleSticks" && wrong(shields) == "ruleShields");
+    for (const auto& values : {socd, sticks, shields})
+        CHECK(wrong(values + off) == "" && wrong(values + kept) == "");
+    CHECK(wrong("\"wavedash\":1") == "");
+
+    // The menu can turn Tournament on over a player's own values, so a backup of that must come back
+    GlyphOptions options = fresh();
+    options.profiles[0].sticks.bytes[offsetof(StickValues, modX)] = 60;
+    const std::string json = optionsToJson(options);
+    GlyphOptions restored = fresh();
+    CHECK(send(restored, json) == "{\"success\":true}" && same(options, restored));
+}
+
+int main()
+{
+    testRoundTrip();
+    testMissing();
+    testWrongFile();
+    testWrongValues();
+    testTournament();
+    printf("%d failures\n", failures);
+    return failures != 0;
+}

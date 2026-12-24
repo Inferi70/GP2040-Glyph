@@ -9,6 +9,7 @@ import { readFileSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { DEFAULT_KEYBOARD_MAPPING } from '../src/Data/Keyboard.js';
+import addGlyph from './glyph.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +23,8 @@ app.use((req, res, next) => {
 	console.log('Request:', req.method, req.url);
 	next();
 });
+
+if (process.env.BOARD === 'GlyphMK6') addGlyph(app);
 
 app.get('/api/getBoardDefinition', (req, res) => {
 	return res.send(

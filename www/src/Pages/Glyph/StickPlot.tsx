@@ -1,0 +1,58 @@
+import useText from './useText';
+
+export type PlotPoint = { x: number; y: number; kind: string };
+
+const COLORS: Record<string, string> = {
+	side: '#198754',
+	diagonal: 'var(--bs-primary)',
+	b: '#0d6efd',
+	a: '#ab6b00',
+	shield: '#fd7e14',
+	modx: '#0d6efd',
+};
+
+type Props = {
+	points: PlotPoint[]; // up and right positive
+	whole?: boolean; // or only up and right
+};
+
+const StickPlot = ({ points, whole = false }: Props) => {
+	const t = useText();
+	const kinds = [...new Set(points.map(({ kind }) => kind))];
+	return (
+		<div className="glyph-plot">
+			<svg
+				viewBox={whole ? '-134 -134 268 268' : '-8 -134 142 142'}
+				role="img"
+				aria-label={t('plot-label')}
+			>
+				<g fill="none" stroke="currentColor" strokeWidth={whole ? 1.2 : 0.6}>
+					<path d="M-130 0H130M0 -130V130" />
+					<circle r="127" opacity=".4" />
+					<circle r="80" opacity=".4" />
+				</g>
+				{points.map(({ x, y, kind }, i) => (
+					<circle
+						key={i}
+						cx={x}
+						cy={-y}
+						r={whole ? 5 : 2.6}
+						fill={COLORS[kind]}
+					>
+						<title>{`${t(`plot-${kind}`)}: ${Math.abs(x)}, ${Math.abs(y)}`}</title>
+					</circle>
+				))}
+			</svg>
+			<div className="form-text">
+				{kinds.map((kind) => (
+					<span key={kind} className="me-2 text-nowrap">
+						<span className="dot" style={{ background: COLORS[kind] }} />
+						{t(`plot-${kind}`)}
+					</span>
+				))}
+			</div>
+		</div>
+	);
+};
+
+export default StickPlot;

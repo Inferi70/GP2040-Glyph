@@ -44,6 +44,8 @@
 #include "addons/he_trigger.h"
 #include "addons/turbo.h"
 #include "addons/reactiveleds.h"
+#include "addons/glyph_input.h"
+#include "glyph/glyph_web.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -53,7 +55,11 @@
 
 extern struct fsdata_file file__index_html[];
 
-const static char* spaPaths[] = { "/animation", "/backup", "/display-config", "/led-config", "/pin-mapping", "/settings", "/reset-settings", "/add-ons", "/macro", "/peripheral-mapping", "/boot-mode-mapping" };
+const static char* spaPaths[] = { "/animation", "/backup", "/display-config", "/led-config", "/pin-mapping", "/settings", "/reset-settings", "/add-ons", "/macro", "/peripheral-mapping", "/boot-mode-mapping",
+#if GLYPH_MATRIX_INPUT_ENABLED
+    "/system",
+#endif
+};
 const static char* excludePaths[] = { "/css", "/images", "/js", "/static" };
 const static uint32_t rebootDelayMs = 500;
 static string http_post_uri;
@@ -3687,6 +3693,19 @@ std::string getBoardDefinition() {
     return serialize_json(doc);
 }
 
+#if GLYPH_MATRIX_INPUT_ENABLED
+std::string getGlyphOptions() { return glyph::optionsToJson(Storage::getInstance().getConfig().glyphOptions); }
+std::string getGlyphBuiltIns() { return glyph::builtInsToJson(); }
+
+std::string setGlyphOptions()
+{
+    std::string reply;
+    if (glyph::optionsFromJson(Storage::getInstance().getConfig().glyphOptions, http_post_payload, http_post_payload_len, reply))
+        EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    return reply;
+}
+#endif
+
 typedef std::string (*HandlerFuncPtr)();
 static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 {
@@ -3759,6 +3778,11 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getBoardDefinition", getBoardDefinition },
     { "/api/getBootModeOptions", getBootModeOptions },
     { "/api/setBootModeOptions", setBootModeOptions },
+#if GLYPH_MATRIX_INPUT_ENABLED
+    { "/api/getGlyphOptions", getGlyphOptions },
+    { "/api/getGlyphBuiltIns", getGlyphBuiltIns },
+    { "/api/setGlyphOptions", setGlyphOptions },
+#endif
 #if !defined(NDEBUG)
     { "/api/echo", echo },
 #endif

@@ -1,0 +1,125 @@
+.glyph-page {
+	.nav-tabs,
+	.nav-pills {
+		padding-bottom: 0;
+	}
+
+	td,
+	th {
+		vertical-align: middle;
+	}
+}
+
+.glyph-save {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	padding: 0.6rem 0;
+	background: var(--bs-body-bg);
+	border-top: 1px solid var(--bs-border-color);
+}
+
+.glyph-picture {
+	width: 100%;
+	background: var(--bs-tertiary-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 0.6rem;
+
+	g[role="button"] {
+		cursor: pointer;
+		outline: none;
+
+		&[aria-disabled="true"] {
+			cursor: default;
+		}
+	}
+
+	circle,
+	rect {
+		fill: var(--bs-body-bg);
+		stroke: var(--bs-secondary-color);
+		stroke-width: 0.35;
+	}
+
+	g:focus-visible,
+	.chosen {
+		circle,
+		rect {
+			stroke: var(--bs-primary);
+			stroke-width: 1;
+		}
+	}
+
+	text {
+		fill: var(--bs-body-color);
+		font-size: 3px;
+		font-weight: 600;
+		text-anchor: middle;
+		dominant-baseline: central;
+		pointer-events: none;
+
+		&.long {
+			font-size: 2.3px;
+		}
+	}
+
+	.unused text {
+		font-weight: 400;
+		opacity: 0.45;
+	}
+}
+
+.glyph-plot {
+	max-width: 280px;
+
+	svg {
+		width: 100%;
+	}
+
+	.dot {
+		display: inline-block;
+		width: 0.6rem;
+		height: 0.6rem;
+		margin-right: 0.25rem;
+		border-radius: 50%;
+	}
+}
+
+.glyph-number {
+	width: 4.2rem;
+}
+
+.glyph-mark {
+	width: 2rem;
+}
+
+.glyph-swatch {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	padding: 0;
+	color: #ffffff;
+	font-size: 0.75rem;
+	border: 1px solid var(--bs-border-color);
+	border-radius: 0.4rem;
+
+	&.chosen {
+		outline: 3px solid var(--bs-primary);
+		outline-offset: 2px;
+	}
+}
+
+@media (max-width: 767px) {
+	.glyph-number {
+		width: 2.9rem;
+		padding-right: 0.1rem;
+		padding-left: 0.35rem;
+		appearance: textfield;
+
+		&::-webkit-inner-spin-button {
+			display: none;
+		}
+	}
+}

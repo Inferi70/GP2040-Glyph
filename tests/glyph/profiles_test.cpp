@@ -8,6 +8,7 @@
 #include <initializer_list>
 #include <stdio.h>
 #include <string.h>
+#include <utility>
 
 using namespace glyph;
 
@@ -261,6 +262,11 @@ static void testReset()
         const GlyphProfile fresh = builtInProfile(index);
         CHECK(memcmp(options.profiles[index].buttons.bytes, fresh.buttons.bytes, sizeof(fresh.buttons.bytes)) == 0);
     }
+    // Also after the web config has moved them
+    std::swap(options.profiles[SplitFgcIndex], options.profiles[FgcIndex]);
+    setFunction(options.profiles[SplitFgcIndex], RF1, Function::Fn);
+    resetProfile(options, SplitFgcIndex);
+    CHECK(options.profiles[SplitFgcIndex].buttons.bytes[RF1] == static_cast<uint8_t>(Function::B1));
     // The name and the last plug stay
     GlyphProfile& melee = options.profiles[0];
     strcpy(melee.name, "Mine");
