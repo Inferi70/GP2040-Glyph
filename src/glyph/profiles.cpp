@@ -1,0 +1,563 @@
+#include "glyph/profiles.h"
+
+#include "gamepad/GamepadState.h"
+
+#include <algorithm>
+#include <initializer_list>
+#include <string.h>
+
+namespace glyph
+{
+namespace
+{
+
+constexpr uint8_t kMaxStickValue = 127;
+constexpr uint8_t kDigitalTriggerValue = 140; // sent with a full L or R press
+constexpr uint8_t kDefaultColor[3] = {0x22, 0xD3, 0xEE};
+
+using F = Function;
+
+struct Binding { Button button; Function function; };
+
+// Movement, face buttons and modifiers shared by the platform fighters
+constexpr Binding kPlatform[] = {
+    {LF3, F::LeftStickLeft}, {LF2, F::LeftStickDown}, {LF1, F::LeftStickRight}, {RF4, F::LeftStickUp},
+    {RT3, F::CStickLeft}, {RT2, F::CStickDown}, {RT5, F::CStickRight}, {RT4, F::CStickUp},
+    {RT1, F::B1}, {RF1, F::B2}, {RF2, F::B3}, {RF6, F::B4}, {RF3, F::R1}, {LF4, F::L2}, {RF5, F::R2},
+    {LT1, F::ModX}, {LT2, F::ModY},
+    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+};
+
+// Each output has one button only, as the Ruleset requires
+constexpr Binding kMelee[] = {
+    {RF7, F::LightShield}, {RF8, F::MidShield},
+    {LF8, F::DpadLeft}, {LF7, F::DpadDown}, {LF6, F::DpadRight}, {LT6, F::DpadUp},
+    {LT4, F::A4}, {LT5, F::A3},
+};
+
+constexpr Binding kProjectM[] = {
+    {RF9, F::LightShield},
+    {LF8, F::DpadLeft}, {RF7, F::DpadDown}, {LF6, F::DpadRight}, {RF8, F::DpadUp},
+    {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
+};
+
+constexpr Binding kUltimate[] = {
+    {LF8, F::DpadLeft}, {RF7, F::DpadDown}, {LF6, F::DpadRight}, {RF8, F::DpadUp},
+    {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
+};
+
+constexpr Binding kRivals[] = {
+    {RF7, F::DpadDown}, {RF8, F::DpadUp}, {RF9, F::L1},
+};
+
+constexpr Binding kSmash64[] = {
+    {LF3, F::LeftStickLeft}, {LF2, F::LeftStickDown}, {LF1, F::LeftStickRight}, {RF4, F::LeftStickUp},
+    {RF7, F::CStickLeft}, {RF2, F::CStickDown}, {RF8, F::CStickRight}, {RF6, F::CStickUp},
+    {LT6, F::DpadUp},
+    {RT1, F::B1}, {RF1, F::B2}, {RF3, F::R1}, {LF4, F::L2}, {RF5, F::R2},
+    {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
+    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+};
+
+constexpr Binding kSplitFgc[] = {
+    {LF3, F::DpadLeft}, {LF2, F::DpadDown}, {LF1, F::DpadRight}, {RF10, F::DpadUp},
+    {RF1, F::B3}, {RF2, F::B1}, {RF3, F::B2}, {RF4, F::R1},
+    {RF5, F::L2}, {RF6, F::B4}, {RF7, F::L1}, {RF8, F::R2},
+    {LF5, F::L3}, {RF9, F::R3}, {RT1, F::R3},
+    {LT1, F::A1}, {MB5, F::Fn}, {MB6, F::S1}, {MB7, F::S2},
+};
+
+constexpr Binding kFgc[] = {
+    {LF3, F::DpadLeft}, {LF2, F::DpadDown}, {LF1, F::DpadRight}, {LT1, F::DpadUp},
+    {LF8, F::LeftStickLeft}, {LF7, F::LeftStickDown}, {LF6, F::LeftStickRight}, {LT6, F::LeftStickUp},
+    {RT3, F::CStickLeft}, {RT2, F::CStickDown}, {RT5, F::CStickRight}, {RT4, F::CStickUp},
+    {RF1, F::B1}, {RF2, F::B2}, {RF3, F::R2}, {RF4, F::L2},
+    {RF5, F::B3}, {RF6, F::B4}, {RF7, F::R1}, {RF8, F::L1},
+    {LT2, F::L3}, {RT1, F::R3},
+    {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
+};
+
+// Diagonals are listed as: no C button, C-right, C-up, C-left, C-down
+
+// Official Glyph firmware, changed where the Ruleset forbids the value:
+// 112 on the rim, ModX vertical (was 43), ModY with C-left (was 39,63 and 42,68)
+constexpr StickValues kMeleeSticks = {
+    .up = 112, .down = 112, .left = 112, .right = 112,
+    .diagonalUp = {56, 56}, .diagonalDown = {56, 56}, .diagonalShieldDown = {56, 55},
+    .modX = {
+        .side = 53, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 42, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{59, 25}, {49, 42}, {56, 41}, {63, 39}, {56, 29}},
+        .diagonalB = {{73, 31}, {51, 43}, {59, 43}, {68, 42}, {70, 36}},
+        .diagonalA = {},
+        .diagonalShield = {51, 30},
+        .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 27, .sideA = 0, .sideB = 80, .sideShield = 0,
+        .vertical = 59, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{25, 59}, {51, 61}, {41, 56}, {41, 63}, {29, 56}},
+        .diagonalB = {{31, 73}, {47, 57}, {47, 64}, {43, 66}, {36, 70}},
+        .diagonalA = {},
+        .diagonalShield = {38, 70},
+        .diagonalShieldDown = {40, 68},
+    },
+    .cStick = 112,
+    .cStickDiagonal = {42, 68},
+    .cStickModX = {68, 42},
+    .lightShield = 49, .midShield = 94,
+};
+
+// HayBox
+constexpr StickValues kProjectMSticks = {
+    .up = 100, .down = 100, .left = 100, .right = 100,
+    .diagonalUp = {83, 93}, .diagonalDown = {}, .diagonalShieldDown = {},
+    .modX = {
+        .side = 70, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 60, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{70, 34}, {72, 61}, {77, 55}, {84, 50}, {82, 36}},
+        .diagonalB = {{85, 31}},
+        .diagonalA = {},
+        .diagonalShield = {82, 35},
+        .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 35, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 70, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{28, 58}, {62, 72}, {55, 77}, {40, 84}, {34, 82}},
+        .diagonalB = {{28, 85}},
+        .diagonalA = {},
+        .diagonalShield = {51, 82},
+        .diagonalShieldDown = {},
+    },
+    .cStick = 100,
+    .cStickDiagonal = {35, 98},
+    .cStickModX = {65, 23},
+    .lightShield = 49, .midShield = 94,
+};
+
+// HayBox
+constexpr StickValues kUltimateSticks = {
+    .up = 100, .down = 100, .left = 100, .right = 100,
+    .diagonalUp = {}, .diagonalDown = {}, .diagonalShieldDown = {},
+    .modX = {
+        .side = 53, .sideA = 36, .sideB = 0, .sideShield = 51,
+        .vertical = 44, .verticalA = 0, .verticalShield = 51,
+        .diagonal = {{53, 35}, {53, 28}, {53, 31}, {53, 39}, {53, 43}},
+        .diagonalB = {{67, 44}, {67, 35}, {67, 39}, {67, 49}, {67, 55}},
+        .diagonalA = {36, 26},
+        .diagonalShield = {51, 30},
+        .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 41, .sideA = 36, .sideB = 0, .sideShield = 0,
+        .vertical = 53, .verticalA = 36, .verticalShield = 0,
+        .diagonal = {{35, 53}, {28, 53}, {31, 53}, {49, 53}, {43, 53}},
+        .diagonalB = {{44, 67}, {35, 67}, {39, 67}, {49, 67}, {55, 67}},
+        .diagonalA = {34, 38},
+        .diagonalShield = {38, 70},
+        .diagonalShieldDown = {40, 68},
+    },
+    .cStick = 100,
+    .cStickDiagonal = {42, 68},
+    .cStickModX = {127, 59},
+    .lightShield = 49, .midShield = 94,
+};
+
+// HayBox
+constexpr StickValues kRivalsSticks = {
+    .up = 100, .down = 100, .left = 100, .right = 100,
+    .diagonalUp = {}, .diagonalDown = {}, .diagonalShieldDown = {},
+    .modX = {
+        .side = 66, .sideA = 44, .sideB = 0, .sideShield = 0,
+        .vertical = 44, .verticalA = 67, .verticalShield = 0,
+        .diagonal = {{59, 23}, {51, 43}, {49, 35}, {52, 31}, {49, 24}},
+        .diagonalB = {}, .diagonalA = {}, .diagonalShield = {}, .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 44, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 67, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{44, 113}, {47, 57}, {45, 63}, {44, 74}, {44, 90}},
+        .diagonalB = {}, .diagonalA = {}, .diagonalShield = {}, .diagonalShieldDown = {},
+    },
+    .cStick = 100,
+    .cStickDiagonal = {},
+    .cStickModX = {},
+    .lightShield = 49, .midShield = 94,
+};
+
+// Our own values
+constexpr StickValues kRivals2Sticks = {
+    .up = 127, .down = 127, .left = 127, .right = 127,
+    .diagonalUp = {}, .diagonalDown = {}, .diagonalShieldDown = {},
+    .modX = {
+        .side = 106, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 96, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{82, 44}, {74, 65}, {71, 56}, {75, 52}, {71, 44}},
+        .diagonalB = {}, .diagonalA = {}, .diagonalShield = {}, .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 66, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 92, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{65, 127}, {70, 81}, {67, 87}, {66, 99}, {66, 116}},
+        .diagonalB = {}, .diagonalA = {}, .diagonalShield = {}, .diagonalShieldDown = {},
+    },
+    .cStick = 127,
+    .cStickDiagonal = {},
+    .cStickModX = {},
+    .lightShield = 49, .midShield = 94,
+};
+
+constexpr StickValues kFullSticks = {
+    .up = 127, .down = 127, .left = 127, .right = 127,
+    .diagonalUp = {}, .diagonalDown = {}, .diagonalShieldDown = {},
+    .modX = {}, .modY = {},
+    .cStick = 127,
+    .cStickDiagonal = {},
+    .cStickModX = {},
+    .lightShield = 49, .midShield = 94,
+};
+
+constexpr uint64_t mask(std::initializer_list<Button> buttons)
+{
+    uint64_t result = 0;
+    for (const Button button : buttons)
+        result |= buttonMask(button);
+    return result;
+}
+
+constexpr uint64_t kPlatformLit = mask({LF1, LF2, LF3, LF4, LT1, LT2, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8,
+    RT1, RT2, RT3, RT4, RT5, MB1});
+constexpr uint64_t kSplitFgcLit = mask({LF1, LF2, LF3, LF5, LT1, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF9, RF10,
+    RT1, MB1});
+constexpr uint64_t kFgcLit = mask({LF1, LF2, LF3, LT1, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, MB1});
+
+struct BuiltIn {
+    const char* name;
+    Game game;
+    const Binding* bindings;
+    uint8_t bindingCount;
+    const StickValues& sticks;
+    bool analogTriggers;
+    uint64_t litButtons;
+};
+
+template <size_t N>
+constexpr BuiltIn builtIn(const char* name, Game game, const Binding (&bindings)[N], const StickValues& sticks,
+    bool analogTriggers, uint64_t litButtons)
+{
+    return {name, game, bindings, N, sticks, analogTriggers, litButtons};
+}
+
+constexpr BuiltIn kBuiltIns[] = {
+    builtIn("Melee",     Game::Melee,    kMelee,    kMeleeSticks,    true,  kPlatformLit),
+    builtIn("Brawl",     Game::ProjectM, kProjectM, kProjectMSticks, true,  kPlatformLit),
+    builtIn("Ultimate",  Game::Ultimate, kUltimate, kUltimateSticks, false, kPlatformLit),
+    builtIn("Rivals",    Game::Rivals,   kRivals,   kRivalsSticks,   false, kPlatformLit),
+    builtIn("Rivals 2",  Game::Rivals2,  kRivals,   kRivals2Sticks,  false, kPlatformLit),
+    builtIn("Smash64",   Game::Smash64,  kSmash64,  kFullSticks,     false, mask({MB1})),
+    builtIn("Split FGC", Game::Fgc,      kSplitFgc, kFullSticks,     false, kSplitFgcLit),
+    builtIn("FGC",       Game::Fgc,      kFgc,      kFullSticks,     false, kFgcLit),
+};
+static_assert(sizeof(kBuiltIns) / sizeof(kBuiltIns[0]) == BuiltInProfileCount);
+
+bool isSet(Point point) { return point.x != 0 || point.y != 0; }
+
+uint8_t firstSet(std::initializer_list<uint8_t> values)
+{
+    for (const uint8_t value : values) {
+        if (value != 0)
+            return value;
+    }
+    return 0;
+}
+
+Point firstSet(std::initializer_list<Point> points)
+{
+    for (const Point point : points) {
+        if (isSet(point))
+            return point;
+    }
+    return {};
+}
+
+// The buttons that change stick values while held
+struct Held { bool a, b, shield; };
+
+Point modifiedDiagonal(const ModifierValues& values, Game game, Held held, int8_t x, int8_t y, CDirection c)
+{
+    Point shield = {};
+    if (held.shield) {
+        // HayBox checks left instead of down in Ultimate
+        const bool useDown = game == Game::Ultimate ? x < 0 : y < 0;
+        shield = firstSet({useDown ? values.diagonalShieldDown : Point{}, values.diagonalShield});
+        if (held.b && values.sideB != 0 && isSet(shield))
+            shield.x = values.sideB;
+    }
+    const Point withC = c != CNone ? values.diagonal[c] : Point{};
+    // In Brawl and Project M the C buttons also override the airdodge angle
+    return firstSet({
+        game == Game::ProjectM ? withC : Point{},
+        shield,
+        held.a ? values.diagonalA : Point{},
+        held.b && c != CNone ? values.diagonalB[c] : Point{},
+        withC,
+        held.b ? values.diagonalB[CNone] : Point{},
+        values.diagonal[CNone],
+    });
+}
+
+int8_t sign(bool positive, bool negative) { return static_cast<int8_t>(positive) - static_cast<int8_t>(negative); }
+
+template <typename Field>
+void copyBytes(Field& field, const void* source)
+{
+    memcpy(field.bytes, source, sizeof(field.bytes));
+    field.size = sizeof(field.bytes);
+}
+
+// Keeps a loaded byte field only if it has the layout this firmware uses
+template <typename Field>
+void repairBytes(bool& hasField, Field& field, const Field& fallback)
+{
+    if (!hasField || field.size != sizeof(field.bytes))
+        field = fallback;
+    hasField = true;
+}
+
+void repairProfile(GlyphProfile& profile)
+{
+    if (!profile.has_game || profile.game >= static_cast<uint8_t>(Game::Count))
+        profile.game = static_cast<uint8_t>(Game::Melee);
+    profile.has_game = true;
+
+    uint8_t index = 0;
+    while (static_cast<uint8_t>(kBuiltIns[index].game) != profile.game)
+        index++;
+    const GlyphProfile fallback = builtInProfile(index);
+
+    if (!profile.has_name)
+        memcpy(profile.name, fallback.name, sizeof(profile.name));
+    profile.has_name = true;
+    if (!profile.has_tournament)
+        profile.tournament = fallback.tournament;
+    profile.has_tournament = true;
+    if (profile.game != static_cast<uint8_t>(Game::Melee)) // the only game with a Ruleset
+        profile.tournament = false;
+    if (!profile.has_lastInputMode)
+        profile.lastInputMode = fallback.lastInputMode;
+    profile.has_lastInputMode = true;
+    if (!profile.has_analogTriggers)
+        profile.analogTriggers = fallback.analogTriggers;
+    profile.has_analogTriggers = true;
+
+    repairBytes(profile.has_buttons, profile.buttons, fallback.buttons);
+    repairBytes(profile.has_socd, profile.socd, fallback.socd);
+    repairBytes(profile.has_sticks, profile.sticks, fallback.sticks);
+    repairBytes(profile.has_palette, profile.palette, fallback.palette);
+    repairBytes(profile.has_buttonColors, profile.buttonColors, fallback.buttonColors);
+
+    for (uint8_t& function : profile.buttons.bytes) {
+        if (function >= static_cast<uint8_t>(Function::Count))
+            function = static_cast<uint8_t>(Function::None);
+    }
+    for (uint8_t& mode : profile.socd.bytes) {
+        if (mode > SOCD_AXIS_MODE_UP_PRIORITY)
+            mode = SOCD_AXIS_MODE_NEUTRAL;
+    }
+    for (uint8_t& value : profile.sticks.bytes)
+        value = std::min(value, kMaxStickValue);
+}
+
+} // namespace
+
+GlyphProfile builtInProfile(uint8_t index)
+{
+    const BuiltIn& source = kBuiltIns[index];
+    GlyphProfile profile = GlyphProfile_init_zero;
+
+    profile.has_name = true;
+    strncpy(profile.name, source.name, sizeof(profile.name) - 1);
+    profile.has_game = true;
+    profile.game = static_cast<uint8_t>(source.game);
+    profile.has_tournament = true;
+    profile.tournament = source.game == Game::Melee;
+    profile.has_lastInputMode = true;
+    // Smash64 is meant for the Switch's N64 controller, which is a Switch Pro type
+    profile.lastInputMode = source.game == Game::Smash64 ? INPUT_MODE_SWITCH_PRO : INPUT_MODE_XINPUT;
+    profile.has_analogTriggers = true;
+    profile.analogTriggers = source.analogTriggers;
+
+    uint8_t functions[ButtonCount] = {};
+    if (source.game <= Game::Rivals2) {
+        for (const Binding& binding : kPlatform)
+            functions[binding.button] = static_cast<uint8_t>(binding.function);
+    }
+    for (uint8_t i = 0; i < source.bindingCount; i++)
+        functions[source.bindings[i].button] = static_cast<uint8_t>(source.bindings[i].function);
+    profile.has_buttons = true;
+    copyBytes(profile.buttons, functions);
+
+    const uint8_t socd[SocdAxisCount] = {}; // SOCD_AXIS_MODE_NEUTRAL
+    profile.has_socd = true;
+    copyBytes(profile.socd, socd);
+
+    profile.has_sticks = true;
+    copyBytes(profile.sticks, &source.sticks);
+
+    uint8_t palette[PaletteColors * 3] = {};
+    memcpy(&palette[3], kDefaultColor, sizeof(kDefaultColor));
+    profile.has_palette = true;
+    copyBytes(profile.palette, palette);
+
+    uint8_t buttonColors[(ButtonCount + 1) / 2] = {};
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (source.litButtons & buttonMask(static_cast<Button>(button)))
+            buttonColors[button / 2] |= 1 << (button % 2 * 4);
+    }
+    profile.has_buttonColors = true;
+    copyBytes(profile.buttonColors, buttonColors);
+
+    return profile;
+}
+
+void initOptions(GlyphOptions& options)
+{
+    if (options.profiles_count == 0) {
+        for (uint8_t i = 0; i < BuiltInProfileCount; i++)
+            options.profiles[i] = builtInProfile(i);
+        options.profiles_count = BuiltInProfileCount;
+    }
+    for (pb_size_t i = 0; i < options.profiles_count; i++)
+        repairProfile(options.profiles[i]);
+
+    if (!options.has_activeProfile || options.activeProfile >= options.profiles_count)
+        options.activeProfile = 0;
+    options.has_activeProfile = true;
+}
+
+// Returns 1, -1 or 0 for one axis. Upstream's cleaner cannot be used here: it
+// keeps a single history for the whole controller.
+int8_t ProfileResolver::clean(const GlyphProfile& profile, SocdAxis axis, bool positive, bool negative)
+{
+    if (!(positive && negative)) {
+        last[axis] = sign(positive, negative);
+        return last[axis];
+    }
+
+    const bool vertical = axis % 2 == 0;
+    switch (profile.socd.bytes[axis]) {
+        case SOCD_AXIS_MODE_LAST_WIN: return -last[axis];
+        case SOCD_AXIS_MODE_FIRST_WIN: return last[axis];
+        case SOCD_AXIS_MODE_UP_PRIORITY: return vertical ? 1 : 0;
+        default: return 0;
+    }
+}
+
+Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
+{
+    StickValues sticks;
+    memcpy(&sticks, profile.sticks.bytes, sizeof(sticks));
+    const Game game = static_cast<Game>(profile.game);
+
+    uint64_t active = 0;
+    for (uint8_t button = 0; button < ButtonCount; button++) {
+        if (pressed & buttonMask(static_cast<Button>(button)))
+            active |= uint64_t{1} << profile.buttons.bytes[button];
+    }
+    const auto on = [active](Function function) { return (active >> static_cast<uint8_t>(function) & 1) != 0; };
+
+    Output output;
+    output.fn = on(F::Fn);
+    output.buttons = (active >> static_cast<uint8_t>(F::B1)) & 0xFFFF;              // B1 to A4 are bits 0 to 15
+    output.buttons |= ((active >> static_cast<uint8_t>(F::E1)) & 0xFFF) * GAMEPAD_MASK_E1; // E1 to E12 are bits 20 to 31
+
+    // Directions. Holding both modifiers turns the C buttons into a D-pad.
+    const bool modX = on(F::ModX), modY = on(F::ModY);
+    const bool layer = modX && modY;
+    const int8_t cX = clean(profile, CStickHorizontal, on(F::CStickRight), on(F::CStickLeft));
+    const int8_t cY = clean(profile, CStickVertical, on(F::CStickUp), on(F::CStickDown));
+    bool dpadUp = on(F::DpadUp) || (layer && cY > 0), dpadDown = on(F::DpadDown) || (layer && cY < 0);
+    bool dpadLeft = on(F::DpadLeft) || (layer && cX < 0), dpadRight = on(F::DpadRight) || (layer && cX > 0);
+    if (game == Game::Smash64) { // the D-pad follows the stick, except up
+        dpadDown |= on(F::LeftStickDown);
+        dpadLeft |= on(F::LeftStickLeft);
+        dpadRight |= on(F::LeftStickRight);
+    }
+
+    const int8_t dpadY = clean(profile, DpadVertical, dpadUp, dpadDown);
+    const int8_t dpadX = clean(profile, DpadHorizontal, dpadRight, dpadLeft);
+    const int8_t x = clean(profile, LeftStickHorizontal, on(F::LeftStickRight), on(F::LeftStickLeft));
+    const int8_t y = clean(profile, LeftStickVertical, on(F::LeftStickUp), on(F::LeftStickDown));
+
+    if (dpadY != 0) output.dpad |= dpadY > 0 ? GAMEPAD_MASK_UP : GAMEPAD_MASK_DOWN;
+    if (dpadX != 0) output.dpad |= dpadX > 0 ? GAMEPAD_MASK_RIGHT : GAMEPAD_MASK_LEFT;
+    if (dpadY == 0 && dpadUp && dpadDown && profile.socd.bytes[DpadVertical] == SOCD_AXIS_MODE_OFF)
+        output.dpad |= GAMEPAD_MASK_UP | GAMEPAD_MASK_DOWN;
+    if (dpadX == 0 && dpadLeft && dpadRight && profile.socd.bytes[DpadHorizontal] == SOCD_AXIS_MODE_OFF)
+        output.dpad |= GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT;
+
+    // Left stick
+    const Held held = {
+        on(F::B1),
+        on(F::B2),
+        on(F::R2) || (game != Game::ProjectM && (on(F::L2) || on(F::LightShield) || on(F::MidShield))),
+    };
+    // Which C direction counts when two are held differs in Project M
+    const CDirection c = cX > 0 ? CRight
+        : game == Game::ProjectM ? (cX < 0 ? CLeft : cY < 0 ? CDown : cY > 0 ? CUp : CNone)
+        : cY > 0 ? CUp : cX < 0 ? CLeft : cY < 0 ? CDown : CNone;
+    const bool diagonal = x != 0 && y != 0;
+    Point left = {x > 0 ? sticks.right : sticks.left, y > 0 ? sticks.up : sticks.down};
+    if (modX || modY) {
+        const ModifierValues& values = modY ? sticks.modY : sticks.modX;
+        const bool bothHeld = on(F::LeftStickLeft) && on(F::LeftStickRight);
+        if (diagonal) {
+            left = firstSet({modifiedDiagonal(values, game, held, x, y, c), left});
+        } else {
+            // Left and right together ignore the modifier in Melee and Project M, for the longest ledgedash
+            const bool ledgedash = bothHeld && y == 0 &&
+                (game == Game::Melee || (game == Game::ProjectM && !on(F::L2) && !on(F::LightShield)));
+            if (!ledgedash)
+                left.x = firstSet({held.a ? values.sideA : uint8_t{0}, held.shield ? values.sideShield : uint8_t{0},
+                    held.b ? values.sideB : uint8_t{0}, values.side, left.x});
+            left.y = firstSet({held.a ? values.verticalA : uint8_t{0}, held.shield ? values.verticalShield : uint8_t{0},
+                values.vertical, left.y});
+        }
+    } else if (diagonal) {
+        left = firstSet({y < 0 && held.shield ? sticks.diagonalShieldDown : Point{},
+            y < 0 ? sticks.diagonalDown : sticks.diagonalUp, left});
+    }
+    output.leftX = x * left.x;
+    output.leftY = y * left.y;
+
+    // C-stick
+    if (!layer) {
+        output.cX = cX * sticks.cStick;
+        output.cY = cY * sticks.cStick;
+        // Ultimate only angles smash attacks on a diagonal without shield
+        if (modX && cX != 0 && isSet(sticks.cStickModX) && (game != Game::Ultimate || (diagonal && !held.shield))) {
+            output.cX = cX * sticks.cStickModX.x;
+            output.cY = y * sticks.cStickModX.y;
+        }
+        // Project M keeps C-up diagonals at full range
+        if (cX != 0 && cY != 0 && isSet(sticks.cStickDiagonal) && !(game == Game::ProjectM && cY > 0)) {
+            output.cX = cX * sticks.cStickDiagonal.x;
+            output.cY = cY * sticks.cStickDiagonal.y;
+        }
+    }
+
+    // Triggers
+    if (on(F::LightShield)) output.rightTrigger = sticks.lightShield;
+    if (on(F::MidShield)) output.rightTrigger = std::max(output.rightTrigger, sticks.midShield);
+    if (game == Game::ProjectM && on(F::R1) && !modX) { // Z sends light shield and A, for a grab that can also tether
+        output.buttons = (output.buttons & ~GAMEPAD_MASK_R1) | GAMEPAD_MASK_B1;
+        output.rightTrigger = std::max(output.rightTrigger, sticks.lightShield);
+    }
+    if (on(F::L2)) output.leftTrigger = kDigitalTriggerValue;
+    if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
+
+    return output;
+}
+
+} // namespace glyph

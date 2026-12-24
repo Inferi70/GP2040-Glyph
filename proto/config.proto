@@ -1077,6 +1077,27 @@ message MigrationHistory
     optional bool heTriggerSelectPinsMigrated = 5 [default = false];
 }
 
+// Glyph Profile. The byte fields are laid out in headers/glyph/profiles.h.
+message GlyphProfile
+{
+    optional string name = 1 [(nanopb).max_length = 16];
+    optional uint32 game = 2 [(nanopb).int_size = IS_8];
+    optional bool tournament = 3;
+    optional InputMode lastInputMode = 4;
+    optional bool analogTriggers = 5;
+    optional bytes buttons = 6 [(nanopb).max_size = 42]; // a Function for each button
+    optional bytes socd = 7 [(nanopb).max_size = 6]; // a SOCDAxisMode for each SocdAxis
+    optional bytes sticks = 8 [(nanopb).max_size = 83]; // StickValues
+    optional bytes palette = 9 [(nanopb).max_size = 48]; // 16 RGB colors
+    optional bytes buttonColors = 10 [(nanopb).max_size = 21]; // a palette index for each button, 4 bits each
+}
+
+message GlyphOptions
+{
+    optional uint32 activeProfile = 1 [(nanopb).int_size = IS_8];
+    repeated GlyphProfile profiles = 2 [(nanopb).max_count = 20];
+}
+
 message Config
 {
     optional string boardVersion = 1 [(nanopb).max_length = 31];
@@ -1100,4 +1121,6 @@ message Config
 	optional BootModeOptions bootModeOptions = 16;
 
     optional bytes switchIdentitySeed = 17 [(nanopb).max_size = 16];
+
+    optional GlyphOptions glyphOptions = 1000; // Glyph; high number to keep clear of upstream
 }

@@ -1,0 +1,118 @@
+#ifndef GLYPH_PROFILES_H_
+#define GLYPH_PROFILES_H_
+
+#include "config.pb.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+// Turns pressed Glyph buttons into a controller state, using the values of a
+// Profile. No hardware calls, so it also runs in the PC tests.
+//
+// The enums and StickValues are saved in GlyphProfile: only add at the end.
+namespace glyph
+{
+
+// Physical buttons, named as on the official Glyph layout.
+enum Button : uint8_t {
+    LF1, LF2, LF3, LF4, LF5, LF6, LF7, LF8,
+    RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF9, RF10, RF11, RF12, RF13, RF14, RF15, RF16,
+    LT1, LT2, LT3, LT4, LT5, LT6,
+    RT1, RT2, RT3, RT4, RT5,
+    MB1, MB2, MB3, MB4, MB5, MB6, MB7,
+    ButtonCount,
+};
+
+constexpr uint64_t buttonMask(Button button) { return uint64_t{1} << button; }
+
+// What a button does. B1 to E12 are upstream's gamepad buttons in mask order.
+enum class Function : uint8_t {
+    None,
+    B1, B2, B3, B4, L1, R1, L2, R2, S1, S2, L3, R3, A1, A2, A3, A4,
+    E1, E2, E3, E4, E5, E6, E7, E8, E9, E10, E11, E12,
+    DpadUp, DpadDown, DpadLeft, DpadRight,
+    LeftStickUp, LeftStickDown, LeftStickLeft, LeftStickRight,
+    CStickUp, CStickDown, CStickLeft, CStickRight,
+    ModX, ModY,
+    LightShield, MidShield,
+    Fn,
+    Count,
+};
+
+// Selects behavior that is not a stick value.
+enum class Game : uint8_t { Melee, ProjectM, Ultimate, Rivals, Rivals2, Smash64, Fgc, Count };
+
+// Opposite directions are cleaned separately for each of these.
+enum SocdAxis : uint8_t {
+    DpadVertical, DpadHorizontal,
+    LeftStickVertical, LeftStickHorizontal,
+    CStickVertical, CStickHorizontal,
+    SocdAxisCount,
+};
+
+// Index into the diagonals that change with the C-stick direction.
+enum CDirection : uint8_t { CNone, CRight, CUp, CLeft, CDown, CDirectionCount };
+
+// Stick values are distances from center, 0 to 127. 0 means not set: the next
+// less specific value is used instead.
+struct Point { uint8_t x, y; };
+
+struct ModifierValues {
+    uint8_t side, sideA, sideB, sideShield;      // left or right, alone or while that button is held
+    uint8_t vertical, verticalA, verticalShield; // up or down
+    Point diagonal[CDirectionCount];
+    Point diagonalB[CDirectionCount];
+    Point diagonalA;
+    Point diagonalShield;
+    Point diagonalShieldDown; // not set: diagonalShield
+};
+
+struct StickValues {
+    uint8_t up, down, left, right; // left stick without a modifier
+    Point diagonalUp, diagonalDown, diagonalShieldDown;
+    ModifierValues modX, modY;
+    uint8_t cStick;
+    Point cStickDiagonal;
+    Point cStickModX; // C-left or C-right with ModX; y follows the left stick
+    uint8_t lightShield, midShield;
+};
+
+constexpr uint8_t PaletteColors = 16; // a black color leaves the button to the LED animation
+
+static_assert(sizeof(GlyphProfile::buttons.bytes) == ButtonCount);
+static_assert(sizeof(GlyphProfile::socd.bytes) == SocdAxisCount);
+static_assert(sizeof(GlyphProfile::sticks.bytes) == sizeof(StickValues));
+static_assert(sizeof(GlyphProfile::palette.bytes) == PaletteColors * 3);
+static_assert(sizeof(GlyphProfile::buttonColors.bytes) == (ButtonCount + 1) / 2);
+
+struct Output {
+    uint32_t buttons = 0; // GAMEPAD_MASK_*
+    uint8_t dpad = 0;     // GAMEPAD_MASK_UP etc.
+    bool fn = false;
+    int8_t leftX = 0, leftY = 0, cX = 0, cY = 0; // -127 to 127, up and right positive
+    uint8_t leftTrigger = 0, rightTrigger = 0;
+};
+
+// Applies one Profile. Keeps the opposite-direction history between calls, so
+// call reset() when the Profile changes.
+class ProfileResolver
+{
+public:
+    Output resolve(const GlyphProfile& profile, uint64_t pressed);
+    void reset() { *this = ProfileResolver(); }
+
+private:
+    int8_t clean(const GlyphProfile& profile, SocdAxis axis, bool positive, bool negative);
+
+    int8_t last[SocdAxisCount] = {};
+};
+
+constexpr uint8_t BuiltInProfileCount = 8;
+GlyphProfile builtInProfile(uint8_t index);
+
+// Adds the built-in Profiles to empty options and replaces anything invalid.
+void initOptions(GlyphOptions& options);
+
+} // namespace glyph
+
+#endif

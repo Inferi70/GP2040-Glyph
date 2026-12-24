@@ -161,6 +161,7 @@ enum InputMode
     reserved 16; // INPUT_MODE_P5GENERAL, removed
     INPUT_MODE_SINPUT = 17;
     INPUT_MODE_SWITCH2_PRO = 19;
+    INPUT_MODE_GAMECUBE = 100; // Glyph; high number to keep clear of upstream
     INPUT_MODE_CONFIG = 255;
 }
 

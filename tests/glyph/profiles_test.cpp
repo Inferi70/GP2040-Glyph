@@ -1,0 +1,246 @@
+#include "glyph/profiles.h"
+
+#include "gamepad/GamepadState.h"
+#include "pb_decode.h"
+#include "pb_encode.h"
+
+#include <initializer_list>
+#include <stdio.h>
+#include <string.h>
+
+using namespace glyph;
+
+static int failures = 0;
+
+#define CHECK(condition) \
+    do { \
+        if (!(condition)) { \
+            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+            failures++; \
+        } \
+    } while (0)
+
+enum { MeleeIndex, BrawlIndex, UltimateIndex, RivalsIndex, Rivals2Index, Smash64Index, SplitFgcIndex, FgcIndex };
+
+static uint64_t press(std::initializer_list<Button> buttons)
+{
+    uint64_t pressed = 0;
+    for (const Button button : buttons)
+        pressed |= buttonMask(button);
+    return pressed;
+}
+
+static Output once(const GlyphProfile& profile, std::initializer_list<Button> buttons)
+{
+    return ProfileResolver().resolve(profile, press(buttons));
+}
+
+static void setFunction(GlyphProfile& profile, Button button, Function function)
+{
+    profile.buttons.bytes[button] = static_cast<uint8_t>(function);
+}
+
+static bool left(const Output& output, int x, int y) { return output.leftX == x && output.leftY == y; }
+
+static void testRemaps()
+{
+    GlyphProfile melee = builtInProfile(MeleeIndex);
+    CHECK(once(melee, {RT1}).buttons == GAMEPAD_MASK_B1);
+    CHECK(once(melee, {LF5}).buttons == 0);
+
+    // A swap
+    setFunction(melee, RT1, Function::B2);
+    setFunction(melee, RF1, Function::B1);
+    CHECK(once(melee, {RT1}).buttons == GAMEPAD_MASK_B2);
+    CHECK(once(melee, {RF1}).buttons == GAMEPAD_MASK_B1);
+    // Stick values follow the function, not the button: ModY with B
+    CHECK(left(once(melee, {LT2, LF1, RT1}), 80, 0));
+    CHECK(left(once(melee, {LT2, LF1, RF1}), 27, 0));
+
+    // Two buttons on one function, and one turned off
+    setFunction(melee, LF5, Function::ModX);
+    setFunction(melee, LT1, Function::None);
+    CHECK(left(once(melee, {LF5, LF1}), 53, 0));
+    CHECK(left(once(melee, {LT1, LF1}), 112, 0));
+
+    // Every upstream button is reachable with the right mask
+    for (uint8_t bit = 0; bit < 32; bit++) {
+        if (bit >= 16 && bit < 20)
+            continue; // D-pad directions as buttons
+        const uint8_t function = static_cast<uint8_t>(bit < 16 ? Function::B1 : Function::E1) + (bit < 16 ? bit : bit - 20);
+        setFunction(melee, RF16, static_cast<Function>(function));
+        CHECK(once(melee, {RF16}).buttons == uint32_t{1} << bit);
+    }
+    CHECK(once(builtInProfile(SplitFgcIndex), {MB5}).fn);
+}
+
+static void testOppositeDirections()
+{
+    GlyphProfile fgc = builtInProfile(FgcIndex); // each group has its own buttons here
+    const struct { SocdAxis axis; Button positive, negative; } axes[] = {
+        {DpadVertical, LT1, LF2}, {DpadHorizontal, LF1, LF3},
+        {LeftStickVertical, LT6, LF7}, {LeftStickHorizontal, LF6, LF8},
+        {CStickVertical, RT4, RT2}, {CStickHorizontal, RT5, RT3},
+    };
+    const auto value = [](const Output& o, SocdAxis axis) {
+        const auto bit = [&o](uint8_t mask) { return (o.dpad & mask) != 0; };
+        const int values[] = {bit(GAMEPAD_MASK_UP) - bit(GAMEPAD_MASK_DOWN), bit(GAMEPAD_MASK_RIGHT) - bit(GAMEPAD_MASK_LEFT),
+            o.leftY, o.leftX, o.cY, o.cX};
+        return (values[axis] > 0) - (values[axis] < 0);
+    };
+
+    for (const auto& a : axes) {
+        const uint64_t positive = buttonMask(a.positive), both = positive | buttonMask(a.negative);
+        const auto held = [&](SOCDAxisMode mode, uint64_t first) {
+            GlyphProfile profile = fgc;
+            profile.socd.bytes[a.axis] = mode;
+            ProfileResolver resolver;
+            CHECK(value(resolver.resolve(profile, first), a.axis) == (first == positive ? 1 : -1));
+            const int result = value(resolver.resolve(profile, both), a.axis);
+            CHECK(value(resolver.resolve(profile, both), a.axis) == result); // stays while held
+            CHECK(value(resolver.resolve(profile, first), a.axis) == (first == positive ? 1 : -1));
+            CHECK(value(resolver.resolve(profile, 0), a.axis) == 0);
+            return result;
+        };
+        const uint64_t negative = both & ~positive;
+        const bool vertical = a.axis % 2 == 0;
+        CHECK(held(SOCD_AXIS_MODE_NEUTRAL, positive) == 0);
+        CHECK(held(SOCD_AXIS_MODE_LAST_WIN, positive) == -1);
+        CHECK(held(SOCD_AXIS_MODE_LAST_WIN, negative) == 1);
+        CHECK(held(SOCD_AXIS_MODE_FIRST_WIN, positive) == 1);
+        CHECK(held(SOCD_AXIS_MODE_FIRST_WIN, negative) == -1);
+        CHECK(held(SOCD_AXIS_MODE_UP_PRIORITY, negative) == (vertical ? 1 : 0));
+        CHECK(held(SOCD_AXIS_MODE_OFF, positive) == 0); // a stick cannot point both ways
+    }
+
+    // The groups keep separate settings and histories
+    fgc.socd.bytes[DpadHorizontal] = SOCD_AXIS_MODE_LAST_WIN;
+    fgc.socd.bytes[LeftStickHorizontal] = SOCD_AXIS_MODE_LAST_WIN;
+    ProfileResolver resolver;
+    resolver.resolve(fgc, press({LF3, LF6})); // D-pad left, stick right
+    const Output output = resolver.resolve(fgc, press({LF3, LF1, LF6, LF8, RT3, RT5}));
+    CHECK(output.dpad == GAMEPAD_MASK_RIGHT);
+    CHECK(output.leftX == -127);
+    CHECK(output.cX == 0);
+
+    // A D-pad does send both directions with cleaning off
+    fgc.socd.bytes[DpadHorizontal] = SOCD_AXIS_MODE_OFF;
+    CHECK(once(fgc, {LF3, LF1}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_RIGHT));
+}
+
+static void testSticks()
+{
+    // Melee, spot checks against the Ruleset changes; the parity test covers the rest
+    const GlyphProfile melee = builtInProfile(MeleeIndex);
+    CHECK(left(once(melee, {}), 0, 0));
+    CHECK(left(once(melee, {LF3}), -112, 0));
+    CHECK(left(once(melee, {LF1, LF3}), 0, 0));
+    CHECK(left(once(melee, {LF1, LF2, RF5}), 56, -55)); // shield drop
+    CHECK(left(once(melee, {LT1, LF2}), 0, -42));
+    CHECK(left(once(melee, {LT2, LF1, RF4, RT3}), 41, 63));
+    CHECK(left(once(melee, {LT2, LF1, RF4, RT3, RF1}), 43, 66));
+    CHECK(once(melee, {RF7}).rightTrigger == 49);
+    CHECK(once(melee, {RF7, RF8}).rightTrigger == 94);
+    CHECK(once(melee, {RF8, RF5}).rightTrigger == 140);
+
+    // Both modifiers turn the C buttons into a D-pad
+    const Output layer = once(melee, {LT1, LT2, RT4});
+    CHECK(layer.dpad == GAMEPAD_MASK_UP && layer.cY == 0);
+
+    // Rivals 2: every coordinate, since no other firmware has these values
+    const GlyphProfile rivals2 = builtInProfile(Rivals2Index);
+    CHECK(left(once(rivals2, {LF1, RF4}), 127, 127));
+    CHECK(left(once(rivals2, {LT1, LF1}), 106, 0));
+    CHECK(left(once(rivals2, {LT1, RF4}), 0, 96));
+    CHECK(left(once(rivals2, {LT2, LF1}), 66, 0));
+    CHECK(left(once(rivals2, {LT2, RF4}), 0, 92));
+    const struct { Button c; int modXx, modXy, modYx, modYy; } angles[] = {
+        {ButtonCount, 82, 44, 65, 127}, {RT5, 74, 65, 70, 81}, {RT4, 71, 56, 67, 87}, {RT3, 75, 52, 66, 99}, {RT2, 71, 44, 66, 116},
+    };
+    for (const auto& a : angles) { // ButtonCount is no button
+        CHECK(left(once(rivals2, {LT1, LF1, RF4, a.c}), a.modXx, a.modXy));
+        CHECK(left(once(rivals2, {LT2, LF3, LF2, a.c}), -a.modYx, -a.modYy));
+    }
+
+    // Unset values fall back to the plain stick, and each direction has its own
+    GlyphProfile custom = builtInProfile(FgcIndex);
+    setFunction(custom, LT3, Function::ModX);
+    StickValues sticks;
+    memcpy(&sticks, custom.sticks.bytes, sizeof(sticks));
+    sticks.up = 10;
+    sticks.down = 20;
+    sticks.left = 30;
+    sticks.right = 40;
+    memcpy(custom.sticks.bytes, &sticks, sizeof(sticks));
+    CHECK(left(once(custom, {LT6, LF6, LT3}), 40, 10));
+    CHECK(left(once(custom, {LF7, LF8}), -30, -20));
+
+    // Smash64's D-pad follows the stick, except up
+    const GlyphProfile smash64 = builtInProfile(Smash64Index);
+    CHECK(once(smash64, {LF3, LF2}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_DOWN));
+    CHECK(once(smash64, {RF4}).dpad == 0);
+}
+
+static void testSettings()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    CHECK(options.profiles_count == BuiltInProfileCount);
+    CHECK(options.activeProfile == 0);
+    CHECK(strcmp(options.profiles[0].name, "Melee") == 0);
+    CHECK(options.profiles[0].tournament && !options.profiles[1].tournament);
+    CHECK(options.profiles[Smash64Index].lastInputMode == INPUT_MODE_SWITCH_PRO);
+
+    // The Ruleset allows one button per output
+    uint64_t used = 0;
+    for (const uint8_t function : options.profiles[0].buttons.bytes) {
+        CHECK(function == 0 || !(used >> function & 1));
+        used |= uint64_t{1} << function;
+    }
+
+    // Edits survive saving and loading
+    options.activeProfile = 3;
+    options.profiles[2].sticks.bytes[0] = 77;
+    options.profiles[0].tournament = false;
+    static uint8_t buffer[GlyphOptions_size];
+    pb_ostream_t out = pb_ostream_from_buffer(buffer, sizeof(buffer));
+    CHECK(pb_encode(&out, GlyphOptions_fields, &options));
+    static GlyphOptions loaded = GlyphOptions_init_zero;
+    pb_istream_t in = pb_istream_from_buffer(buffer, out.bytes_written);
+    CHECK(pb_decode(&in, GlyphOptions_fields, &loaded));
+    initOptions(loaded);
+    static uint8_t again[GlyphOptions_size];
+    pb_ostream_t out2 = pb_ostream_from_buffer(again, sizeof(again));
+    CHECK(pb_encode(&out2, GlyphOptions_fields, &loaded));
+    CHECK(out2.bytes_written == out.bytes_written && memcmp(again, buffer, out.bytes_written) == 0);
+    CHECK(loaded.activeProfile == 3 && loaded.profiles[2].sticks.bytes[0] == 77 && !loaded.profiles[0].tournament);
+
+    // Damaged settings are replaced, the rest is kept
+    GlyphProfile& damaged = loaded.profiles[2];
+    damaged.buttons.bytes[RT1] = 255;
+    damaged.socd.bytes[0] = 99;
+    damaged.sticks.bytes[1] = 200;
+    damaged.palette.size = 5;
+    damaged.tournament = true; // Ultimate has no Ruleset
+    loaded.profiles[1].game = 99;
+    loaded.activeProfile = 20;
+    initOptions(loaded);
+    CHECK(damaged.buttons.bytes[RT1] == 0);
+    CHECK(damaged.socd.bytes[0] == SOCD_AXIS_MODE_NEUTRAL);
+    CHECK(damaged.sticks.bytes[0] == 77 && damaged.sticks.bytes[1] == 127);
+    CHECK(damaged.palette.size == 48 && damaged.palette.bytes[3] == 0x22);
+    CHECK(!damaged.tournament);
+    CHECK(loaded.profiles[1].game == static_cast<uint8_t>(Game::Melee));
+    CHECK(loaded.activeProfile == 0);
+}
+
+int main()
+{
+    testRemaps();
+    testOppositeDirections();
+    testSticks();
+    testSettings();
+    printf("glyphOptions: up to %d bytes, Config: up to %d bytes\n", (int)GlyphOptions_size, (int)Config_size);
+    printf("%d failures\n", failures);
+    return failures != 0;
+}

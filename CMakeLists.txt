@@ -278,6 +278,7 @@ src/usbfunctionmanager.cpp
 src/usbhostmanager.cpp
 src/config_legacy.cpp
 src/config_utils.cpp
+src/glyph/profiles.cpp
 src/webconfig.cpp
 src/addons/absolute_analog.cpp
 src/addons/analog.cpp
