@@ -9,6 +9,7 @@ const COLORS: Record<string, string> = {
 	a: '#ab6b00',
 	shield: '#fd7e14',
 	modx: '#0d6efd',
+	z: '#6f42c1',
 };
 
 type Props = {

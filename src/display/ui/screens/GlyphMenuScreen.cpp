@@ -317,13 +317,21 @@ void GlyphMenuScreen::buildRows() {
             break;
         case Page::EditProfile:
             addRuled("Opposite Dirs", Page::OppositeDirs);
-            if (hasButton(current, Function::ModX) || hasButton(current, Function::ModY))
-                addRuled("Stick Values", Page::StickValues);
+            if (hasButton(current, Function::ModX) || hasButton(current, Function::ModY)) {
+                if (usesOfficialSticks(current))
+                    addRow("Stick Values", "", Mark::Locked, "Why?", Page::SetByOfficial);
+                else
+                    addRuled("Stick Values", Page::StickValues);
+            }
             if (hasButton(current, Function::LightShield) || hasButton(current, Function::MidShield))
                 addRuled("Shields", Page::Shields);
             if (current.game == static_cast<uint8_t>(Game::Melee)) {
                 const bool wider = current.wavedash == static_cast<uint8_t>(Wavedash::Wider);
                 addRow("Wavedash", wider ? "Wider" : "Legacy", Mark::None, wider ? "Use Legacy" : "Use Wider", Page::None);
+            }
+            if (current.game == static_cast<uint8_t>(Game::Rivals2)) {
+                const bool official = usesOfficialSticks(current);
+                addRow("Stick Set", official ? "Official" : "Ours", Mark::None, official ? "Use Ours" : "Use Official", Page::None);
             }
             if (hasButton(current, Function::Turbo))
                 addRuled("Turbo", Page::Turbo);
@@ -435,9 +443,12 @@ void GlyphMenuScreen::choose(const Row& row) {
             save();
             back();
             break;
-        case Page::EditProfile: // Wavedash
-            current.wavedash = static_cast<uint8_t>(current.wavedash == static_cast<uint8_t>(Wavedash::Wider) ?
-                Wavedash::Legacy : Wavedash::Wider);
+        case Page::EditProfile: // Wavedash or Stick Set
+            if (current.game == static_cast<uint8_t>(Game::Rivals2))
+                current.rivals2Sticks = static_cast<uint8_t>(usesOfficialSticks(current) ? Rivals2Sticks::Ours : Rivals2Sticks::Official);
+            else
+                current.wavedash = static_cast<uint8_t>(current.wavedash == static_cast<uint8_t>(Wavedash::Wider) ?
+                    Wavedash::Legacy : Wavedash::Wider);
             save();
             break;
         case Page::ResetProfile:
@@ -486,6 +497,12 @@ void GlyphMenuScreen::confirm() {
             save();
             back();
             open(static_cast<Page>(subject), 0, title);
+            break;
+        case Page::SetByOfficial:
+            profile().rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Ours);
+            save();
+            back();
+            open(Page::StickValues, 0, title);
             break;
         case Page::Colors:
             paintAll();
@@ -770,6 +787,9 @@ void GlyphMenuScreen::drawScreen() {
                 "Genesis values" : "Off", "Tournament", "sets this."}, "Turn it off");
             break;
         }
+        case Page::SetByOfficial:
+            drawNotice(LockIcon, {"Values of the", "official", "firmware."}, "Use Ours");
+            break;
         case Page::SharedButton:
             drawNotice(LockIcon, {"Two buttons", "do the same.", "Change one in", "Web Config."});
             break;

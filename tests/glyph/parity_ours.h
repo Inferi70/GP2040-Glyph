@@ -9,10 +9,10 @@ struct Pad {
 };
 
 // Built-in Profiles compared here, by index
-enum { OursMelee, OursProjectM, OursUltimate, OursRivals };
+enum { OursMelee, OursProjectM, OursUltimate, OursRivals, OursRivals2 };
 
 // Buttons are numbered like HayBox's InputState bits
-void oursStart(int profile, bool widerWavedash = false); // with the built-in settings
+void oursStart(int profile, bool otherSticks = false); // with the built-in settings, or with Wider and Official
 void oursLastInputWins();
 Pad oursResolve(uint64_t hayboxButtons);
 

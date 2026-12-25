@@ -88,6 +88,35 @@ endfunction()
 add_parity_test(haybox_parity "${HAYBOX_DIR}" 0)
 add_parity_test(glyph_firmware_parity "${FW_GLYPH_DIR}" 1)
 
+# Rivals 2 of the official firmware 1.0.8b (7054f8a-DIRTY), whose source was never
+# published: this commit of ours builds to the same file
+function(add_rivals2_test NAME COMMIT)
+    set(SOURCE ${CMAKE_BINARY_DIR}/${NAME}_source)
+    file(MAKE_DIRECTORY ${SOURCE})
+    execute_process(COMMAND git -C "${FW_GLYPH_DIR}" archive -o ${SOURCE}.tar ${COMMIT} include src HAL/pico/include
+        RESULT_VARIABLE FAILED ERROR_QUIET)
+    if(FAILED)
+        message(WARNING "${NAME} is left out: no commit ${COMMIT} at '${FW_GLYPH_DIR}'")
+        return()
+    endif()
+    execute_process(COMMAND ${CMAKE_COMMAND} -E tar xf ${SOURCE}.tar WORKING_DIRECTORY ${SOURCE})
+    add_executable(${NAME}
+        rivals2_parity_test.cpp
+        ${SOURCE}/src/modes/Rivals2.cpp
+        ${SOURCE}/src/core/ControllerMode.cpp
+        ${SOURCE}/src/core/InputMode.cpp
+        ${SOURCE}/src/core/socd.cpp
+    )
+    target_include_directories(${NAME} PRIVATE haybox ${SOURCE}/include ${SOURCE}/HAL/pico/include)
+    target_compile_definitions(${NAME} PRIVATE GLYPH_FIRMWARE=1)
+    add_library(${NAME}_ours parity_ours.cpp)
+    target_link_libraries(${NAME}_ours PRIVATE glyph)
+    target_link_libraries(${NAME} ${NAME}_ours)
+    add_test(NAME ${NAME} COMMAND ${NAME})
+endfunction()
+
+add_rivals2_test(rivals2_parity 60726d2)
+
 # The Melee mode of the build Genesis allows, for both of its wavedash angles
 if(NOT CARVAC_DIR AND HAYBOX_DIR)
     get_filename_component(CARVAC_DIR "${HAYBOX_DIR}-CarVac" ABSOLUTE)

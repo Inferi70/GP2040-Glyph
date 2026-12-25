@@ -215,6 +215,38 @@ constexpr StickValues kRivals2Sticks = {
     .modXDiagonalShieldB = {},
 };
 
+// The official Glyph firmware 1.0.8b (7054f8a-DIRTY). Without a modifier its
+// shield angle also counts upward, and with one Z has an angle of its own.
+constexpr StickValues kOfficialRivals2Sticks = {
+    .up = 127, .down = 127, .left = 127, .right = 127,
+    .diagonalUp = {105, 110}, .diagonalDown = {105, 110}, .diagonalShieldDown = {105, 105},
+    .modX = {
+        .side = 85, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 57, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{75, 44}, {67, 64}, {77, 60}, {78, 55}, {78, 50}},
+        .diagonalB = {{123, 55}, {117, 98}, {125, 88}, {115, 77}, {120, 67}},
+        .diagonalA = {77, 57},
+        .diagonalShield = {90, 42},
+        .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = 57, .sideA = 0, .sideB = 0, .sideShield = 0,
+        .vertical = 102, .verticalA = 0, .verticalShield = 0,
+        .diagonal = {{44, 75}, {64, 67}, {60, 77}, {55, 78}, {50, 78}},
+        .diagonalB = {{55, 123}, {87, 117}, {78, 125}, {77, 115}, {67, 120}},
+        .diagonalA = {},
+        .diagonalShield = {57, 102},
+        .diagonalShieldDown = {},
+    },
+    .cStick = 127,
+    .cStickDiagonal = {},
+    .cStickModX = {},
+    .lightShield = 0, .midShield = 0, // the Profile's own
+    .modXDiagonalShieldB = {},
+};
+constexpr Point kOfficialModXZ = {57, 44};
+constexpr Point kOfficialModYZ = {44, 57};
+
 constexpr StickValues kFullSticks = {
     .up = 127, .down = 127, .left = 127, .right = 127,
     .diagonalUp = {}, .diagonalDown = {}, .diagonalShieldDown = {},
@@ -292,7 +324,7 @@ Point firstSet(std::initializer_list<Point> points)
 // The buttons that change stick values while held
 struct Held { bool a, b, shield; };
 
-Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Game game, Held held, int8_t x, int8_t y, CDirection c)
+Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Point z, Game game, Held held, int8_t x, int8_t y, CDirection c)
 {
     Point shield = {};
     if (held.shield) {
@@ -310,6 +342,7 @@ Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Game game, H
         game == Game::ProjectM ? withC : Point{},
         shield,
         held.a ? values.diagonalA : Point{},
+        z,
         held.b && c != CNone ? values.diagonalB[c] : Point{},
         withC,
         held.b ? values.diagonalB[CNone] : Point{},
@@ -372,6 +405,9 @@ void repairProfile(GlyphProfile& profile)
     if (!profile.has_wavedash || profile.wavedash >= static_cast<uint8_t>(Wavedash::Count))
         profile.wavedash = fallback.wavedash;
     profile.has_wavedash = true;
+    if (!profile.has_rivals2Sticks || profile.rivals2Sticks >= static_cast<uint8_t>(Rivals2Sticks::Count))
+        profile.rivals2Sticks = fallback.rivals2Sticks;
+    profile.has_rivals2Sticks = true;
 
     repairBytes(profile.has_buttons, profile.buttons, fallback.buttons);
     repairBytes(profile.has_socd, profile.socd, fallback.socd);
@@ -443,6 +479,8 @@ GlyphProfile builtInProfile(uint8_t index)
 
     profile.has_wavedash = true;
     profile.wavedash = static_cast<uint8_t>(Wavedash::Legacy);
+    profile.has_rivals2Sticks = true;
+    profile.rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Ours);
 
     profile.has_sticks = true;
     copyBytes(profile.sticks, &source.sticks);
@@ -580,6 +618,13 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
         sticks.modX.diagonalShield = kWiderShield;
         sticks.modXDiagonalShieldB = kWiderShieldB;
     }
+    const bool official = usesOfficialSticks(profile);
+    if (official) {
+        const uint8_t lightShield = sticks.lightShield, midShield = sticks.midShield;
+        sticks = kOfficialRivals2Sticks;
+        sticks.lightShield = lightShield;
+        sticks.midShield = midShield;
+    }
 
     const uint64_t active = activeFunctions(profile, pressed);
     const auto on = [active](Function function) { return (active >> static_cast<uint8_t>(function) & 1) != 0; };
@@ -631,7 +676,8 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
         const ModifierValues& values = modY ? sticks.modY : sticks.modX;
         const bool bothHeld = on(F::LeftStickLeft) && on(F::LeftStickRight);
         if (diagonal) {
-            left = firstSet({modifiedDiagonal(values, modY ? Point{} : sticks.modXDiagonalShieldB, game, held, x, y, c), left});
+            const Point z = !official || !on(F::R1) ? Point{} : modY ? kOfficialModYZ : kOfficialModXZ;
+            left = firstSet({modifiedDiagonal(values, modY ? Point{} : sticks.modXDiagonalShieldB, z, game, held, x, y, c), left});
         } else {
             // Left and right together ignore the modifier in Project M, for the longest ledgedash
             const bool ledgedash = bothHeld && y == 0 && game == Game::ProjectM && !on(F::L2) && !on(F::LightShield);
@@ -642,7 +688,7 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
                 values.vertical, left.y});
         }
     } else if (diagonal) {
-        left = firstSet({y < 0 && held.shield ? sticks.diagonalShieldDown : Point{},
+        left = firstSet({(y < 0 || official) && held.shield ? sticks.diagonalShieldDown : Point{},
             y < 0 ? sticks.diagonalDown : sticks.diagonalUp, left});
     }
     output.leftX = x * left.x;

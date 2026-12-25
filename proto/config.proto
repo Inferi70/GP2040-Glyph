@@ -1092,6 +1092,7 @@ message GlyphProfile
     optional bytes buttonColors = 10 [(nanopb).max_size = 21]; // a palette index for each button, 4 bits each
     optional uint32 wavedash = 11 [(nanopb).int_size = IS_8]; // Wavedash, used by Melee
     optional uint32 lastInputType = 12 [(nanopb).int_size = IS_8]; // the controller type of a Switch mode
+    optional uint32 rivals2Sticks = 13 [(nanopb).int_size = IS_8]; // Rivals2Sticks, used by Rivals 2
 }
 
 message GlyphOptions

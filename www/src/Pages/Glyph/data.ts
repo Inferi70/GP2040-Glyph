@@ -13,6 +13,7 @@ export type GlyphProfile = {
 	lastInputType: number;
 	analogTriggers: boolean;
 	wavedash: number;
+	rivals2Sticks: number;
 	buttons: number[]; // a function for each button
 	socd: number[];
 	sticks: number[];
@@ -29,6 +30,7 @@ export type GlyphSettings = {
 export const MAX_PROFILES = 20;
 export const NAME_LENGTH = 16;
 export const MELEE = 0;
+export const RIVALS2 = 4;
 
 const count = (length: number, name: (i: number) => string) =>
 	Array.from({ length }, (_, i) => name(i + 1));
@@ -194,6 +196,25 @@ export const WIDER: Record<number, number> = {
 	[STICK.modXDiagonalShieldB]: 72,
 	[STICK.modXDiagonalShieldB + 1]: 34,
 };
+
+// The stick values that Official uses in every Rivals 2 Profile, and which it
+// locks: kOfficialRivals2Sticks in src/glyph/profiles.cpp
+// prettier-ignore
+export const OFFICIAL = [
+	127, 127, 127, 127, 105, 110, 105, 110, 105, 105,
+	85, 0, 0, 0, 57, 0, 0, // ModX
+	75, 44, 67, 64, 77, 60, 78, 55, 78, 50,
+	123, 55, 117, 98, 125, 88, 115, 77, 120, 67,
+	77, 57, 90, 42, 0, 0,
+	57, 0, 0, 0, 102, 0, 0, // ModY
+	44, 75, 64, 67, 60, 77, 55, 78, 50, 78,
+	55, 123, 87, 117, 78, 125, 77, 115, 67, 120,
+	0, 0, 57, 102, 0, 0,
+	127, 0, 0, 0, 0, 0, 0, 0, 0, // the shields stay the Profile's own
+	57, 44, 44, 57, // only Official has these: OFFICIAL_Z
+];
+// Offsets of diagonal + Z, with ModX and with ModY
+export const OFFICIAL_Z = { [STICK.modX]: 85, [STICK.modY]: 87 };
 
 // SocdAxis and SOCDAxisMode, in the order of the Glyph's menu
 export const AXES = [3, 2, 5, 4, 1, 0];

@@ -8,10 +8,11 @@ static glyph::MeleeRuleset ruleset;
 
 static_assert(OursSampleUs == glyph::MeleeRuleset::kSampleUs);
 
-void oursStart(int index, bool wider)
+void oursStart(int index, bool otherSticks)
 {
     profile = glyph::builtInProfile(index);
-    profile.wavedash = static_cast<uint8_t>(wider ? glyph::Wavedash::Wider : glyph::Wavedash::Legacy);
+    profile.wavedash = static_cast<uint8_t>(otherSticks ? glyph::Wavedash::Wider : glyph::Wavedash::Legacy);
+    profile.rivals2Sticks = static_cast<uint8_t>(otherSticks ? glyph::Rivals2Sticks::Official : glyph::Rivals2Sticks::Ours);
     resolver.reset();
 }
 

@@ -47,6 +47,10 @@ enum class Game : uint8_t { Melee, ProjectM, Ultimate, Rivals, Rivals2, Smash64,
 // Legacy is the angle in StickValues; Wider replaces it.
 enum class Wavedash : uint8_t { Legacy, Wider, Count };
 
+// Ours are the values in StickValues, which the player can change. Official
+// replaces all of them but the shields with those of the official Glyph firmware.
+enum class Rivals2Sticks : uint8_t { Ours, Official, Count };
+
 // Opposite directions are cleaned separately for each of these.
 enum SocdAxis : uint8_t {
     DpadVertical, DpadHorizontal,
@@ -160,6 +164,11 @@ uint32_t buttonColor(const GlyphProfile& profile, uint8_t button);
 // Puts the color in the palette if it is not there yet. Returns false, and
 // changes nothing, if other buttons use the whole palette.
 bool setButtonColor(GlyphProfile& profile, uint8_t button, uint32_t color);
+
+inline bool usesOfficialSticks(const GlyphProfile& profile)
+{
+    return profile.game == static_cast<uint8_t>(Game::Rivals2) && profile.rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Official);
+}
 
 // Only Melee has a Ruleset
 inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == static_cast<uint8_t>(Game::Melee); }

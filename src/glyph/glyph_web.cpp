@@ -16,7 +16,7 @@ namespace glyph
 namespace
 {
 
-constexpr size_t kProfileFields = 13;
+constexpr size_t kProfileFields = 14;
 
 template <typename Field>
 std::string encode(const Field& field)
@@ -55,6 +55,7 @@ std::string profileToJson(const GlyphProfile& profile)
     doc["lastInputType"] = profile.lastInputType;
     doc["analogTriggers"] = profile.analogTriggers;
     doc["wavedash"] = profile.wavedash;
+    doc["rivals2Sticks"] = profile.rivals2Sticks;
     doc["buttons"] = encode(profile.buttons);
     doc["socd"] = encode(profile.socd);
     doc["sticks"] = encode(profile.sticks);
@@ -153,6 +154,7 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
     if (!read(json, "keepsOwnValues", keepsOwnValues)) return "keepsOwnValues";
     if (!read(json, "analogTriggers", profile.analogTriggers)) return "analogTriggers";
     if (!read(json, "wavedash", static_cast<uint32_t>(Wavedash::Count), profile.wavedash)) return "wavedash";
+    if (!read(json, "rivals2Sticks", static_cast<uint32_t>(Rivals2Sticks::Count), profile.rivals2Sticks)) return "rivals2Sticks";
     if (!read(json, "lastInputType", 256, profile.lastInputType)) return "lastInputType";
     if (!read(json, "lastInputMode", 256, mode) || inputModeAttributes(static_cast<InputMode>(mode)) == nullptr ||
             mode == INPUT_MODE_GAMECUBE) // found by itself, so never remembered

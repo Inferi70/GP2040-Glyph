@@ -36,6 +36,7 @@ export default {
 		keepsOwnValues: 'The Tournament setting is wrong.',
 		analogTriggers: 'The setting for how far L and R are pressed is wrong.',
 		wavedash: 'The Wavedash setting is wrong.',
+		rivals2Sticks: 'The Stick Set setting is wrong.',
 		lastInputMode: 'This firmware does not know what to plug into.',
 		lastInputType: 'This firmware does not know what to plug into.',
 		buttons: 'The Button Layout has something this firmware does not know.',
@@ -191,6 +192,12 @@ export default {
 	'sticks-intro':
 		'0 is the center, 127 the edge. An empty box uses the value for fewer buttons held.',
 	'wider-help': 'The boxes you cannot change are set by the Wider wavedash.',
+	'rivals2-sticks-label': 'Stick Set',
+	'rivals2-sticks-options': ['Ours', 'Official'],
+	'rivals2-sticks-help':
+		'Official: the values of the official Glyph firmware 1.0.8b. They cannot be changed.',
+	'official-help':
+		'Official sets every box here. Your own values are kept and come back with Ours.',
 	'stick-pages': ['No modifier', 'ModX', 'ModY', 'C-stick'],
 	'one-direction': 'One direction',
 	side: 'Side',
@@ -198,6 +205,7 @@ export default {
 	alone: 'Alone',
 	'plus-a': '+ A',
 	'plus-b': '+ B',
+	'plus-z': '+ Z',
 	'plus-shield': '+ shield',
 	'plus-shield-down': '+ shield, down',
 	'plus-shield-b': '+ shield + B',
@@ -213,6 +221,7 @@ export default {
 	right: 'Right',
 	'diagonal-up': 'Diagonal up',
 	'diagonal-down': 'Diagonal down',
+	'diagonal-shield-up': 'Diagonal up + shield',
 	'diagonal-shield-down': 'Diagonal down + shield',
 	'c-with-modx': 'Side + ModX',
 	'plot-label': 'Stick positions',
@@ -220,6 +229,7 @@ export default {
 	'plot-b': '+ B',
 	'plot-a': '+ A',
 	'plot-shield': '+ shield',
+	'plot-z': '+ Z',
 	'plot-modx': '+ ModX',
 	'plot-side': 'one direction',
 

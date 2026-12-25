@@ -169,6 +169,26 @@ static void testSticks()
         CHECK(left(once(rivals2, {LT2, LF3, LF2, a.c}), -a.modYx, -a.modYy));
     }
 
+    // The parity test covers Official. It keeps the player's own values, and the shields stay theirs.
+    GlyphProfile official = rivals2;
+    official.sticks.bytes[offsetof(StickValues, modX)] = 99;
+    official.sticks.bytes[offsetof(StickValues, lightShield)] = 60;
+    setFunction(official, RF9, Function::LightShield);
+    const GlyphProfile own = official;
+    official.rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Official);
+    ProfileResolver resolver;
+    CHECK(left(resolver.resolve(official, press({LT1, LF1})), 85, 0));
+    CHECK(resolver.resolve(official, press({RF9})).rightTrigger == 60);
+    CHECK(memcmp(official.sticks.bytes, own.sticks.bytes, sizeof(own.sticks.bytes)) == 0);
+    official.rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Ours);
+    CHECK(left(resolver.resolve(official, press({LT1, LF1})), 99, 0));
+    // It is for Rivals 2 only, and Rivals 2 has no Wider
+    GlyphProfile rivals = builtInProfile(RivalsIndex);
+    rivals.rivals2Sticks = 1;
+    CHECK(left(once(rivals, {LT1, LF1}), 66, 0));
+    official.wavedash = static_cast<uint8_t>(Wavedash::Wider);
+    CHECK(left(once(official, {LT1, LF1, LF2, RF5}), 82, -44));
+
     // Unset values fall back to the plain stick, and each direction has its own
     GlyphProfile custom = builtInProfile(FgcIndex);
     setFunction(custom, LT3, Function::ModX);
@@ -216,6 +236,7 @@ static void testSettings()
     options.profiles[2].sticks.bytes[0] = 77;
     options.profiles[0].tournament = false;
     options.profiles[0].wavedash = static_cast<uint8_t>(Wavedash::Wider);
+    options.profiles[Rivals2Index].rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Official);
     static uint8_t buffer[GlyphOptions_size];
     pb_ostream_t out = pb_ostream_from_buffer(buffer, sizeof(buffer));
     CHECK(pb_encode(&out, GlyphOptions_fields, &options));
@@ -229,6 +250,24 @@ static void testSettings()
     CHECK(out2.bytes_written == out.bytes_written && memcmp(again, buffer, out.bytes_written) == 0);
     CHECK(loaded.activeProfile == 3 && loaded.profiles[2].sticks.bytes[0] == 77 && !loaded.profiles[0].tournament);
     CHECK(loaded.profiles[0].wavedash == static_cast<uint8_t>(Wavedash::Wider));
+    CHECK(loaded.profiles[Rivals2Index].rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Official));
+
+    // A Profile saved before Official existed gets Ours, also if it was a Melee Profile with Wider once
+    static GlyphOptions old = GlyphOptions_init_zero;
+    old = options;
+    GlyphProfile& oldRivals2 = old.profiles[Rivals2Index];
+    oldRivals2.has_rivals2Sticks = false;
+    oldRivals2.wavedash = static_cast<uint8_t>(Wavedash::Wider);
+    oldRivals2.sticks.bytes[offsetof(StickValues, modX)] = 99;
+    pb_ostream_t oldOut = pb_ostream_from_buffer(again, sizeof(again));
+    CHECK(pb_encode(&oldOut, GlyphOptions_fields, &old));
+    old = GlyphOptions_init_zero;
+    pb_istream_t oldIn = pb_istream_from_buffer(again, oldOut.bytes_written);
+    CHECK(pb_decode(&oldIn, GlyphOptions_fields, &old));
+    CHECK(!oldRivals2.has_rivals2Sticks);
+    initOptions(old);
+    CHECK(oldRivals2.has_rivals2Sticks && oldRivals2.rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Ours));
+    CHECK(left(once(oldRivals2, {LT1, LF1}), 99, 0));
 
     // Damaged settings are replaced, the rest is kept
     GlyphProfile& damaged = loaded.profiles[2];
@@ -237,6 +276,7 @@ static void testSettings()
     damaged.sticks.bytes[1] = 200;
     damaged.palette.size = 5;
     damaged.wavedash = 9;
+    damaged.rivals2Sticks = 9;
     damaged.tournament = true; // Ultimate has no Ruleset
     loaded.profiles[1].game = 99;
     loaded.activeProfile = 20;
@@ -247,6 +287,7 @@ static void testSettings()
     CHECK(damaged.palette.size == 48 && damaged.palette.bytes[3] == 0x22);
     CHECK(!damaged.tournament);
     CHECK(damaged.wavedash == static_cast<uint8_t>(Wavedash::Legacy));
+    CHECK(damaged.rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Ours));
     CHECK(loaded.profiles[1].game == static_cast<uint8_t>(Game::Melee));
     CHECK(loaded.activeProfile == 0);
 }
@@ -275,6 +316,9 @@ static void testReset()
     melee.wavedash = 1;
     resetProfile(options, 0);
     CHECK(strcmp(melee.name, "Mine") == 0 && melee.lastInputMode == INPUT_MODE_PS4 && melee.tournament && melee.wavedash == 0);
+    options.profiles[Rivals2Index].rivals2Sticks = 1;
+    resetProfile(options, Rivals2Index);
+    CHECK(options.profiles[Rivals2Index].rivals2Sticks == 0);
     // A custom Profile gets the values of its game
     options.profiles[options.profiles_count++] = builtInProfile(BrawlIndex);
     setFunction(options.profiles[BuiltInProfileCount], RT1, Function::None);

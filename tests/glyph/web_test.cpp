@@ -84,6 +84,7 @@ static void testRoundTrip()
     last.lastInputType = SWITCH_PRO_CONTROLLER_TYPE_N64;
     last.analogTriggers = !last.analogTriggers;
     last.wavedash = 1;
+    options.profiles[4].rivals2Sticks = 1;
     setButtonColor(last, RT5, 0x0320A0);
     options.profiles[0].buttons.bytes[RF9] = static_cast<uint8_t>(Function::Macro6);
     options.activeProfile = 19;
@@ -116,6 +117,10 @@ static void testMissing()
     expected.profiles[0] = ultimate;
     expected.profiles[1] = builtInProfile(0);
     CHECK(same(options, expected));
+
+    // A Rivals 2 Profile without it gets Ours, whatever its Wavedash
+    CHECK(send(options, "{\"profiles\":[{\"game\":4,\"wavedash\":1}]}") == "{\"success\":true}");
+    CHECK(options.profiles[0].wavedash == 1 && options.profiles[0].rivals2Sticks == 0);
 
     // Whatever was taken over survives the check at the next start
     const GlyphOptions before = options;
@@ -173,6 +178,9 @@ static void testWrongValues()
     CHECK(wrong("\"tournament\":1") == "tournament" && wrong("\"analogTriggers\":\"true\"") == "analogTriggers");
     CHECK(wrong("\"keepsOwnValues\":0") == "keepsOwnValues");
     CHECK(wrong("\"wavedash\":1") == "" && wrong("\"wavedash\":2") == "wavedash" && wrong("\"wavedash\":0.5") == "wavedash");
+    const std::string rivals2 = "\"game\":4,\"rivals2Sticks\":";
+    CHECK(wrong(rivals2 + "1") == "" && wrong(rivals2 + "2") == "rivals2Sticks" && wrong(rivals2 + "-1") == "rivals2Sticks");
+    CHECK(wrong(rivals2 + "true") == "rivals2Sticks" && wrong(rivals2 + "\"1\"") == "rivals2Sticks" && wrong(rivals2 + "null") == "rivals2Sticks");
     CHECK(wrong("\"lastInputMode\":14") == "" && wrong("\"lastInputMode\":255") == "" && wrong("\"lastInputType\":256") == "lastInputType");
     CHECK(wrong("\"lastInputMode\":100") == "lastInputMode" && wrong("\"lastInputMode\":18") == "lastInputMode" && wrong("\"lastInputMode\":356") == "lastInputMode");
 

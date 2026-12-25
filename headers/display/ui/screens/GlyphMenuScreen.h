@@ -32,7 +32,7 @@ class GlyphMenuScreen : public GPScreen {
             Main, Profiles, PlugInto, PlugType, EditProfile, OppositeDirs, OppositeDirsMode, StickValues, Shields,
             Turbo, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
             // Everything else
-            Number, Colors, PaletteFull, SetByTournament, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
+            Number, Colors, PaletteFull, SetByTournament, SetByOfficial, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
         };
         // What ConfirmRestart does
         enum class Change : uint8_t { Turbo, UsbPort, WebConfig, UpdateFirmware, Plug }; // Plug: plus its index

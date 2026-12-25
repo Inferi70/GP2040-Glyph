@@ -21,7 +21,10 @@ import {
 	NAME_LENGTH,
 	NO_PLUG,
 	PLUGS,
+	OFFICIAL,
+	OFFICIAL_Z,
 	REQUIRED,
+	RIVALS2,
 	SOCD_MODES,
 	STICK,
 	WIDER,
@@ -383,9 +386,11 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 	const t = useText();
 	const [page, setPage] = useState(1);
 	const wider = profile.game === MELEE && profile.wavedash === 1;
-	const values = useValuesInUse(profile).sticks.map((value, offset) =>
-		wider ? (WIDER[offset] ?? value) : value,
-	);
+	const official = profile.game === RIVALS2 && profile.rivals2Sticks === 1;
+	const own = useValuesInUse(profile).sticks;
+	const values = official
+		? OFFICIAL
+		: own.map((value, offset) => (wider ? (WIDER[offset] ?? value) : value));
 
 	const box = (offset: number, label: string) => (
 		<NumberBox
@@ -393,7 +398,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 			label={label}
 			value={values[offset]}
 			required={REQUIRED.includes(offset)}
-			disabled={wider && offset in WIDER}
+			disabled={official || (wider && offset in WIDER)}
 			onCommit={(value) =>
 				edit((profile) => (profile.sticks[offset] = value), t('offer-sticks'))
 			}
@@ -435,6 +440,14 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						labelled(STICK.right, t('right')),
 						labelledPair(STICK.diagonalUp, t('diagonal-up')),
 						labelledPair(STICK.diagonalDown, t('diagonal-down')),
+						...(official
+							? [
+									labelledPair(
+										STICK.diagonalShieldDown,
+										t('diagonal-shield-up'),
+									),
+								]
+							: []),
 						labelledPair(STICK.diagonalShieldDown, t('diagonal-shield-down')),
 					]}
 				/>
@@ -451,6 +464,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 							point(STICK.diagonalUp, 'diagonal'),
 							point(STICK.diagonalDown, 'diagonal', -1),
 							point(STICK.diagonalShieldDown, 'shield', -1),
+							...(official ? [point(STICK.diagonalShieldDown, 'shield')] : []),
 						]),
 					]}
 				/>
@@ -461,6 +475,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 	const withModifier = (start: number) => {
 		const at = (key: keyof typeof MOD) => start + MOD[key];
 		const cPoints = [0, 1, 2, 3, 4];
+		const z = official ? OFFICIAL_Z[start] : undefined;
 		return (
 			<Row>
 				<Col lg={6}>
@@ -496,6 +511,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						head={[t('diagonal'), t('x-y')]}
 						rows={[
 							labelledPair(at('diagonalA'), t('plus-a')),
+							...(z ? [labelledPair(z, t('plus-z'))] : []),
 							labelledPair(at('diagonalShield'), t('plus-shield')),
 							labelledPair(at('diagonalShieldDown'), t('plus-shield-down')),
 							...(start === STICK.modX
@@ -524,6 +540,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 							...cPoints.map((c) => point(at('diagonalB') + 2 * c, 'b')),
 							point(at('diagonalA'), 'a'),
 							point(at('diagonalShield'), 'shield'),
+							...(z ? [point(z, 'z')] : []),
 						].filter(isSet)}
 					/>
 				</Col>
@@ -592,8 +609,32 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						<div className="form-text">{t('wavedash-help')}</div>
 					</div>
 				)}
+				{profile.game === RIVALS2 && (
+					<div
+						className="mb-3"
+						role="radiogroup"
+						aria-label={t('rivals2-sticks-label')}
+					>
+						<div className="form-label">{t('rivals2-sticks-label')}</div>
+						{[0, 1].map((set) => (
+							<Form.Check
+								inline
+								key={set}
+								type="radio"
+								id={`glyph-rivals2-sticks-${set}`}
+								label={t(`rivals2-sticks-options.${set}`)}
+								checked={profile.rivals2Sticks === set}
+								onChange={() =>
+									edit((profile) => (profile.rivals2Sticks = set))
+								}
+							/>
+						))}
+						<div className="form-text">{t('rivals2-sticks-help')}</div>
+					</div>
+				)}
 				<p className="mb-2">
-					{t('sticks-intro')} {wider && t('wider-help')}
+					{t('sticks-intro')} {official && t('official-help')}{' '}
+					{wider && t('wider-help')}
 				</p>
 				<Nav
 					variant="pills"
