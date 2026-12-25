@@ -98,7 +98,9 @@ template <>
 ProjectM makeMode(GameModeConfig& config)
 {
     ProjectM mode;
-    mode.SetConfig(config, ProjectMOptions{});
+    ProjectMOptions options{};
+    options.true_z_press = true; // as Jake's newest official firmware does
+    mode.SetConfig(config, options);
     return mode;
 }
 

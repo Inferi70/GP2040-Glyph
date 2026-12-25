@@ -202,10 +202,59 @@ static void testSticks()
     CHECK(left(once(custom, {LT6, LF6, LT3}), 40, 10));
     CHECK(left(once(custom, {LF7, LF8}), -30, -20));
 
-    // Smash64's D-pad follows the stick, except up
+    // Smash64's D-pad has buttons of its own, and the stick does not press it
     const GlyphProfile smash64 = builtInProfile(Smash64Index);
-    CHECK(once(smash64, {LF3, LF2}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_DOWN));
-    CHECK(once(smash64, {RF4}).dpad == 0);
+    CHECK(once(smash64, {LF3, LF2}).dpad == 0 && once(smash64, {LF1, RF4}).dpad == 0);
+    CHECK(left(once(smash64, {LF3, LF2}), -127, -127));
+    CHECK(once(smash64, {LF8, LF7}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_DOWN));
+    CHECK(once(smash64, {LF6, LT6}).dpad == (GAMEPAD_MASK_RIGHT | GAMEPAD_MASK_UP));
+    CHECK(left(once(smash64, {LF8, LF7}), 0, 0));
+
+    // L1, L3 and R3 are on the same buttons in both
+    for (const uint8_t index : {BrawlIndex, UltimateIndex}) {
+        const GlyphProfile profile = builtInProfile(index);
+        CHECK(once(profile, {LT5}).buttons == GAMEPAD_MASK_L1);
+        CHECK(once(profile, {LT3}).buttons == GAMEPAD_MASK_L3);
+        CHECK(once(profile, {LT4}).buttons == GAMEPAD_MASK_R3);
+    }
+    CHECK(once(builtInProfile(BrawlIndex), {RF3}).buttons == GAMEPAD_MASK_R1);
+}
+
+static void testOldSettings()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    GamepadOptions gamepad = GamepadOptions_init_zero;
+    initOptions(options);
+    GlyphProfile& smash64 = options.profiles[Smash64Index];
+    GlyphProfile& mine = options.profiles[FgcIndex];
+    for (const Button button : {LF8, LF7, LF6})
+        setFunction(smash64, button, Function::None);
+    mine = smash64;
+    setFunction(mine, LF7, Function::L1);
+    static GlyphOptions before = options;
+    const auto setHolds = [&] {
+        gamepad.inputModeB1 = INPUT_MODE_SWITCH;
+        gamepad.inputModeB2 = INPUT_MODE_XINPUT;
+        gamepad.inputModeB3 = INPUT_MODE_PS3;
+        gamepad.inputModeB4 = INPUT_MODE_PS5; // chosen by the player
+        gamepad.inputModeR2 = INPUT_MODE_KEYBOARD;
+    };
+
+    setHolds();
+    updateOldSettings(options, gamepad);
+    CHECK(gamepad.inputModeB1 == -1 && gamepad.inputModeB3 == -1 && gamepad.inputModeR2 == -1);
+    CHECK(gamepad.inputModeB2 == INPUT_MODE_XINPUT && gamepad.inputModeB4 == INPUT_MODE_PS5);
+    CHECK(once(smash64, {LF8, LF7}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_DOWN) && once(smash64, {LF6}).dpad == GAMEPAD_MASK_RIGHT);
+    CHECK(once(mine, {LF8, LF7}).dpad == GAMEPAD_MASK_LEFT && once(mine, {LF7}).buttons == GAMEPAD_MASK_L1);
+    for (uint8_t i = 0; i < Smash64Index; i++) // the others stay as they were
+        CHECK(memcmp(&options.profiles[i], &before.profiles[i], sizeof(GlyphProfile)) == 0);
+
+    // Only once: what the player chooses afterwards stays
+    setHolds();
+    setFunction(smash64, LF8, Function::None);
+    updateOldSettings(options, gamepad);
+    CHECK(gamepad.inputModeB1 == INPUT_MODE_SWITCH && gamepad.inputModeR2 == INPUT_MODE_KEYBOARD);
+    CHECK(once(smash64, {LF8}).dpad == 0);
 }
 
 static void testSettings()
@@ -455,6 +504,7 @@ int main()
     testRemaps();
     testOppositeDirections();
     testSticks();
+    testOldSettings();
     testSettings();
     testReset();
     testMenuButtons();

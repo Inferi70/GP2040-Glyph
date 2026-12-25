@@ -182,6 +182,13 @@ void resetProfile(GlyphOptions& options, uint8_t index);
 // Adds the built-in Profiles to empty options and replaces anything invalid.
 void initOptions(GlyphOptions& options);
 
+// Settings saved by an older version. Changes them once, so what the player sets afterwards stays.
+constexpr uint8_t SettingsVersion = 1;
+void updateOldSettings(GlyphOptions& options, GamepadOptions& gamepad);
+
+// Smash64's stick used to press the D-pad too, so older Profiles have no buttons for it.
+void addSmash64Dpad(GlyphOptions& options);
+
 } // namespace glyph
 
 #endif

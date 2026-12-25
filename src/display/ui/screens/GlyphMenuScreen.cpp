@@ -118,7 +118,7 @@ static bool usesAxis(const GlyphProfile& profile, SocdAxis axis) {
         case LeftStickVertical: return hasButton(profile, Function::LeftStickUp) || hasButton(profile, Function::LeftStickDown);
         case CStickHorizontal: return hasButton(profile, Function::CStickLeft) || hasButton(profile, Function::CStickRight);
         case CStickVertical: return hasButton(profile, Function::CStickUp) || hasButton(profile, Function::CStickDown);
-        default: return true; // the C buttons and Smash64's stick can move the D-pad too
+        default: return true; // the C buttons can move the D-pad too
     }
 }
 

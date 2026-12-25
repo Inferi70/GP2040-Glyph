@@ -37,12 +37,12 @@ constexpr Binding kMelee[] = {
 constexpr Binding kProjectM[] = {
     {RF9, F::LightShield},
     {LF8, F::DpadLeft}, {RF7, F::DpadDown}, {LF6, F::DpadRight}, {RF8, F::DpadUp},
-    {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
+    {LT3, F::L3}, {LT4, F::R3}, {LT5, F::L1}, {RF16, F::L2},
 };
 
 constexpr Binding kUltimate[] = {
     {LF8, F::DpadLeft}, {RF7, F::DpadDown}, {LF6, F::DpadRight}, {RF8, F::DpadUp},
-    {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
+    {LT3, F::L3}, {LT4, F::R3}, {LT5, F::L1}, {RF16, F::L2},
 };
 
 constexpr Binding kRivals[] = {
@@ -52,7 +52,7 @@ constexpr Binding kRivals[] = {
 constexpr Binding kSmash64[] = {
     {LF3, F::LeftStickLeft}, {LF2, F::LeftStickDown}, {LF1, F::LeftStickRight}, {RF4, F::LeftStickUp},
     {RF7, F::CStickLeft}, {RF2, F::CStickDown}, {RF8, F::CStickRight}, {RF6, F::CStickUp},
-    {LT6, F::DpadUp},
+    {LF8, F::DpadLeft}, {LF7, F::DpadDown}, {LF6, F::DpadRight}, {LT6, F::DpadUp},
     {RT1, F::B1}, {RF1, F::B2}, {RF3, F::R1}, {LF4, F::L2}, {RF5, F::R2},
     {LT3, F::A2}, {LT4, F::A4}, {LT5, F::A3}, {RF16, F::L2},
     {MB2, F::Turbo}, {MB4, F::A2}, {MB5, F::A1}, {MB6, F::S1}, {MB7, F::S2},
@@ -563,6 +563,34 @@ void resetProfile(GlyphOptions& options, uint8_t index)
     profile = fresh;
 }
 
+void addSmash64Dpad(GlyphOptions& options)
+{
+    const GlyphProfile builtIn = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Smash64)));
+    for (pb_size_t i = 0; i < options.profiles_count; i++) {
+        GlyphProfile& profile = options.profiles[i];
+        for (const Button button : {LF8, LF7, LF6}) {
+            uint8_t& function = profile.buttons.bytes[button];
+            if (profile.game == static_cast<uint8_t>(Game::Smash64) && function == static_cast<uint8_t>(F::None))
+                function = builtIn.buttons.bytes[button];
+        }
+    }
+}
+
+void updateOldSettings(GlyphOptions& options, GamepadOptions& gamepad)
+{
+    if (options.settingsVersion >= SettingsVersion)
+        return;
+    options.has_settingsVersion = true;
+    options.settingsVersion = SettingsVersion;
+    addSmash64Dpad(options);
+    // Upstream's defaults: A, X, Y or R held while plugging in changes the Input Mode and saves it.
+    // The menu and the web config do that here, so holding one by accident should do nothing.
+    if (gamepad.inputModeB1 == INPUT_MODE_SWITCH) gamepad.inputModeB1 = -1;
+    if (gamepad.inputModeB3 == INPUT_MODE_PS3) gamepad.inputModeB3 = -1;
+    if (gamepad.inputModeB4 == INPUT_MODE_PS4) gamepad.inputModeB4 = -1;
+    if (gamepad.inputModeR2 == INPUT_MODE_KEYBOARD) gamepad.inputModeR2 = -1;
+}
+
 void initOptions(GlyphOptions& options)
 {
     if (options.profiles_count == 0) {
@@ -640,13 +668,8 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
     const bool layer = modX && modY;
     const int8_t cX = clean(profile, CStickHorizontal, on(F::CStickRight), on(F::CStickLeft));
     const int8_t cY = clean(profile, CStickVertical, on(F::CStickUp), on(F::CStickDown));
-    bool dpadUp = on(F::DpadUp) || (layer && cY > 0), dpadDown = on(F::DpadDown) || (layer && cY < 0);
-    bool dpadLeft = on(F::DpadLeft) || (layer && cX < 0), dpadRight = on(F::DpadRight) || (layer && cX > 0);
-    if (game == Game::Smash64) { // the D-pad follows the stick, except up
-        dpadDown |= on(F::LeftStickDown);
-        dpadLeft |= on(F::LeftStickLeft);
-        dpadRight |= on(F::LeftStickRight);
-    }
+    const bool dpadUp = on(F::DpadUp) || (layer && cY > 0), dpadDown = on(F::DpadDown) || (layer && cY < 0);
+    const bool dpadLeft = on(F::DpadLeft) || (layer && cX < 0), dpadRight = on(F::DpadRight) || (layer && cX > 0);
 
     const int8_t dpadY = clean(profile, DpadVertical, dpadUp, dpadDown);
     const int8_t dpadX = clean(profile, DpadHorizontal, dpadRight, dpadLeft);
@@ -713,10 +736,6 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
     // Triggers
     if (on(F::LightShield)) output.rightTrigger = sticks.lightShield;
     if (on(F::MidShield)) output.rightTrigger = std::max(output.rightTrigger, sticks.midShield);
-    if (game == Game::ProjectM && on(F::R1) && !modX) { // Z sends light shield and A, for a grab that can also tether
-        output.buttons = (output.buttons & ~GAMEPAD_MASK_R1) | GAMEPAD_MASK_B1;
-        output.rightTrigger = std::max(output.rightTrigger, sticks.lightShield);
-    }
     if (on(F::L2)) output.leftTrigger = kDigitalTriggerValue;
     if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
 

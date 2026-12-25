@@ -90,7 +90,6 @@ export default {
 	'games-explained': [
 		['The only one with Tournament and the Wavedash choice.'],
 		[
-			'Z sends a light shield and A, so that a grab can also tether. With ModX it is a normal Z.',
 			'Only R uses the shield angles, not L, light shield or mid shield.',
 			'With ModX or ModY, a C direction replaces the shield angle too.',
 			'C up with C left or right goes all the way into the corner.',
@@ -106,8 +105,8 @@ export default {
 			'Has the Stick Set choice: our stick values, or those of the official Glyph firmware.',
 		],
 		[
-			'Moving the stick left, right or down also presses the D-pad. Up does not.',
-			'Can also be plugged into a Switch as a SNES, NES or Genesis controller, which have no stick.',
+			'Nothing special for the sticks.',
+			'Can also be plugged into a Switch as a SNES, NES or Genesis controller. These have no stick, so use the D-pad buttons.',
 		],
 		[
 			'Nothing special for the sticks.',

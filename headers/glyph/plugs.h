@@ -57,7 +57,7 @@ inline const Plug* findPlug(InputMode mode, uint8_t type)
 
 inline const char* plugName(InputMode mode, uint8_t type)
 {
-    if (mode == INPUT_MODE_SWITCH) // upstream's older Switch controller, chosen while plugging in
+    if (mode == INPUT_MODE_SWITCH) // upstream's older Switch controller, which only the web config offers
         return "Switch";
     const Plug* plug = findPlug(mode, type);
     return plug != nullptr ? plug->name : inputModeName(mode);

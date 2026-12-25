@@ -122,6 +122,17 @@ static void testMissing()
     CHECK(send(options, "{\"profiles\":[{\"game\":4,\"wavedash\":1}]}") == "{\"success\":true}");
     CHECK(options.profiles[0].wavedash == 1 && options.profiles[0].rivals2Sticks == 0);
 
+    // An older backup has no D-pad buttons for Smash64. A newer one without them means it.
+    const auto dpadLeft = [&](const char* version) {
+        GlyphProfile smash64 = builtInProfile(5);
+        smash64.buttons.bytes[LF8] = 0;
+        const std::string buttons = Base64::Encode(reinterpret_cast<const char*>(smash64.buttons.bytes), sizeof(smash64.buttons.bytes));
+        CHECK(send(options, "{\"profiles\":[{\"game\":5,\"buttons\":\"" + buttons + "\"}]" + version + "}") == "{\"success\":true}");
+        return options.profiles[0].buttons.bytes[LF8];
+    };
+    CHECK(dpadLeft("") == static_cast<uint8_t>(Function::DpadLeft));
+    CHECK(dpadLeft(",\"settingsVersion\":1") == 0);
+
     // Whatever was taken over survives the check at the next start
     const GlyphOptions before = options;
     initOptions(options);
