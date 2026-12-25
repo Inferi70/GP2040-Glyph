@@ -11,26 +11,46 @@
 
 static constexpr size_t kColumns = 21;
 
-// From the official firmware's button_positions.hpp, a little flatter to leave
-// room for the text above and below. The menu buttons have no place there.
-static constexpr struct { glyph::Button button; uint8_t x, y; } kPositions[] = {
-    {glyph::LF4, 6, 26}, {glyph::LF3, 15, 21}, {glyph::LF2, 25, 20}, {glyph::LF1, 35, 24}, {glyph::LF5, 24, 29},
-    {glyph::LF8, 35, 15}, {glyph::LF7, 46, 17}, {glyph::LF6, 55, 22},
-    {glyph::RF1, 93, 24}, {glyph::RF2, 102, 21}, {glyph::RF3, 112, 22}, {glyph::RF4, 122, 26},
-    {glyph::RF5, 93, 15}, {glyph::RF6, 102, 12}, {glyph::RF7, 112, 13}, {glyph::RF8, 122, 17}, {glyph::RF9, 101, 30},
-    {glyph::RF10, 64, 27}, {glyph::RF11, 74, 22}, {glyph::RF12, 84, 22},
-    {glyph::RF13, 64, 18}, {glyph::RF14, 74, 14}, {glyph::RF15, 84, 14}, {glyph::RF16, 72, 31},
-    {glyph::LT1, 38, 46}, {glyph::LT2, 46, 51}, {glyph::LT3, 46, 41}, {glyph::LT4, 38, 36}, {glyph::LT5, 30, 41},
-    {glyph::LT6, 59, 45},
-    {glyph::RT1, 90, 46}, {glyph::RT2, 82, 51}, {glyph::RT3, 82, 41}, {glyph::RT4, 90, 36}, {glyph::RT5, 98, 41},
+// Measured on a photo of a Glyph, and flatter to leave room for the text above and
+// below. The menu buttons have no place here.
+static constexpr struct { glyph::Button button; uint8_t x, y, radius; } kPositions[] = {
+    {glyph::LF4, 6, 26, 3}, {glyph::LF3, 16, 21, 3}, {glyph::LF2, 26, 20, 3}, {glyph::LF1, 35, 24, 3}, {glyph::LF5, 24, 28, 3},
+    {glyph::LF8, 35, 15, 3}, {glyph::LF7, 45, 17, 3}, {glyph::LF6, 54, 22, 3},
+    {glyph::RF1, 93, 24, 3}, {glyph::RF2, 102, 20, 3}, {glyph::RF3, 112, 21, 3}, {glyph::RF4, 122, 26, 3},
+    {glyph::RF5, 93, 15, 3}, {glyph::RF6, 102, 11, 3}, {glyph::RF7, 112, 12, 3}, {glyph::RF8, 122, 17, 3}, {glyph::RF9, 101, 29, 3},
+    {glyph::RF10, 62, 27, 3}, {glyph::RF11, 72, 23, 3}, {glyph::RF12, 82, 23, 3},
+    {glyph::RF13, 62, 18, 3}, {glyph::RF14, 72, 14, 3}, {glyph::RF15, 82, 14, 3}, {glyph::RF16, 71, 32, 3},
+    {glyph::LT1, 38, 46, 3}, {glyph::LT2, 46, 51, 3}, {glyph::LT3, 47, 42, 3}, {glyph::LT4, 39, 38, 3}, {glyph::LT5, 30, 41, 3},
+    {glyph::LT6, 58, 44, 4},
+    {glyph::RT1, 90, 46, 3}, {glyph::RT2, 82, 51, 3}, {glyph::RT3, 81, 42, 3}, {glyph::RT4, 89, 38, 3}, {glyph::RT5, 98, 41, 3},
 };
 
 void GlyphPlayScreen::drawButtons(GPGFX* renderer, uint64_t shown, uint64_t pressed) {
     for (const auto& position : kPositions) {
         const uint64_t mask = glyph::buttonMask(position.button);
         if (shown & mask)
-            renderer->drawEllipse(position.x, position.y, 3, 3, 1, (pressed & mask) != 0);
+            renderer->drawEllipse(position.x, position.y, position.radius, position.radius, 1, (pressed & mask) != 0);
     }
+}
+
+void GlyphPlayScreen::drawSmallButtons(GPGFX* renderer, uint8_t x, uint8_t y, uint64_t shown) {
+    for (const auto& position : kPositions) {
+        const uint8_t middleX = x + position.x / 2, middleY = y + position.y / 2;
+        const uint8_t reach = shown & glyph::buttonMask(position.button) ? 1 : 0;
+        for (uint8_t row = middleY - reach; row <= middleY + reach; row++) {
+            for (uint8_t column = middleX - reach; column <= middleX + reach; column++)
+                renderer->drawPixel(column, row, 1);
+        }
+    }
+}
+
+uint64_t GlyphPlayScreen::usedButtons(const GlyphProfile& profile) {
+    uint64_t used = 0;
+    for (uint8_t button = 0; button < glyph::ButtonCount; button++) {
+        if (profile.buttons.bytes[button] != static_cast<uint8_t>(glyph::Function::None))
+            used |= glyph::buttonMask(static_cast<glyph::Button>(button));
+    }
+    return used;
 }
 
 std::string GlyphPlayScreen::upperCase(std::string text) {
@@ -53,11 +73,6 @@ void GlyphPlayScreen::drawScreen() {
 
     if (!options.buttonViewer)
         return;
-    uint64_t used = 0;
-    for (uint8_t button = 0; button < glyph::ButtonCount; button++) {
-        if (profile.buttons.bytes[button] != static_cast<uint8_t>(glyph::Function::None))
-            used |= glyph::buttonMask(static_cast<glyph::Button>(button));
-    }
     const uint64_t pressed = glyph::status.pressed;
-    drawButtons(getRenderer(), used | pressed, pressed);
+    drawButtons(getRenderer(), usedButtons(profile) | pressed, pressed);
 }

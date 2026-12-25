@@ -2,6 +2,7 @@
 #define _GLYPHPLAYSCREEN_H_
 
 #include "GPGFX_UI_widgets.h"
+#include "config.pb.h"
 
 #include <stdint.h>
 #include <string>
@@ -18,6 +19,9 @@ class GlyphPlayScreen : public GPScreen {
 
         // Draws the buttons in `shown` where they are on the Glyph, the pressed ones filled
         static void drawButtons(GPGFX* renderer, uint64_t shown, uint64_t pressed);
+        // At half the size, with its top left corner there: a square for the buttons in `shown`, a dot for the others
+        static void drawSmallButtons(GPGFX* renderer, uint8_t x, uint8_t y, uint64_t shown);
+        static uint64_t usedButtons(const GlyphProfile& profile);
         static std::string upperCase(std::string text);
     protected:
         virtual void drawScreen();

@@ -1,7 +1,7 @@
 import { Trans } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
-// The lights are on no pin of upstream's, so its picture cannot colour them
+// The lights are on no pin of upstream's, so its picture cannot color them
 const LedPageNote = () => (
 	<p>
 		<Trans

@@ -4,7 +4,7 @@ export default {
 	'page-sticks': 'Stick Values',
 	'page-shields': 'Shields',
 	'page-socd': 'Opposite Directions',
-	'page-colors': 'Colours',
+	'page-colors': 'Colors',
 	'page-tournament': 'Tournament',
 	'page-label': 'Page',
 	'profile-label': 'Profile',
@@ -42,8 +42,8 @@ export default {
 		socd: 'An opposite directions setting is wrong.',
 		sticks:
 			'A stick value is outside 0 to 127, or one that is always needed is 0.',
-		palette: 'The colours are wrong. The first one must stay black.',
-		buttonColors: 'The colours of the buttons are wrong.',
+		palette: 'The colors are wrong. The first one must stay black.',
+		buttonColors: 'The colors of the buttons are wrong.',
 		ruleGame: 'Only Melee has Tournament rules.',
 		ruleButtons: 'Two buttons do the same, which breaks a Tournament rule.',
 		ruleSocd:
@@ -71,9 +71,9 @@ export default {
 	'name-label': 'Name',
 	'name-help':
 		"Up to 16 plain letters, digits or signs. The Glyph's screen shows it in capitals.",
-	'game-label': 'Rules of the game',
+	'game-label': 'Game',
 	'game-help':
-		'Behaviour that is not a value, such as which C direction counts first.',
+		'Sets how the sticks behave where no number can, such as which C direction wins.',
 	games: [
 		'Melee',
 		'Brawl / Project M',
@@ -83,7 +83,7 @@ export default {
 		'Smash64',
 		'Fighting games',
 	],
-	'plug-label': 'Offer to plug into',
+	'plug-label': 'Last plugged into',
 	'plug-help':
 		'The menu offers this when you choose the Profile. The Glyph changes it to what you used last. A GameCube or Wii is found by itself.',
 	'plug-nothing': 'Nothing',
@@ -103,6 +103,19 @@ export default {
 	'buttons-help':
 		'MB1 to MB4 also work the menu, and holding MB1 opens it. Turbo and macros do nothing while Tournament is on.',
 	'function-of': 'What {{button}} does',
+	console: 'Plugged into',
+	'console-gets': 'It acts as',
+	'consoles-help':
+		'In Keyboard mode each of these is a key, which you choose on the Settings page.',
+	explained: {
+		modifiers:
+			'Hold it to move the stick less far, to the values on the Stick Values page. Hold ModX and ModY to use the C buttons as a D-pad.',
+		shields: 'Presses R part of the way. The Shields page has how far.',
+		fn: 'Does nothing alone. Hold it for a hotkey, which you choose on the Settings page.',
+		turbo:
+			'Hold it and press a button to make that button repeat, or to make it normal again.',
+		macro: 'Plays a macro, which you make on the Macros page.',
+	},
 	'picture-label': 'The Glyph',
 	'both-do': '{{buttons}} do {{fn}}',
 	groups: {
@@ -113,7 +126,7 @@ export default {
 		modifiers: 'Modifiers',
 		shields: 'Shields',
 		addons: 'Turbo and macros',
-		more: 'More',
+		more: 'More buttons',
 	},
 	functions: [
 		'Nothing',
@@ -127,24 +140,24 @@ export default {
 		'R / R2',
 		'Select',
 		'Start',
-		'L3',
-		'R3',
+		'L3: press the left stick',
+		'R3: press the right stick',
 		'Home',
-		'Capture',
-		'A3',
-		'A4',
-		'E1',
-		'E2',
-		'E3',
-		'E4',
-		'E5',
-		'E6',
-		'E7',
-		'E8',
-		'E9',
-		'E10',
-		'E11',
-		'E12',
+		'Capture / touchpad',
+		'A3: touchpad left',
+		'A4: touchpad right',
+		'E1: GL on Switch 2',
+		'E2: GR on Switch 2',
+		'E3: extra button',
+		'E4: extra button',
+		'E5: extra button',
+		'E6: extra button',
+		'E7: extra button',
+		'E8: extra button',
+		'E9: extra button',
+		'E10: extra button',
+		'E11: extra button',
+		'E12: extra button',
 		'D-pad up',
 		'D-pad down',
 		'D-pad left',
@@ -176,7 +189,7 @@ export default {
 	'wavedash-help':
 		'ModX + diagonal + shield. Both are allowed with Tournament on.',
 	'sticks-intro':
-		'0 is the centre, 127 the edge. An empty box uses the less specific value.',
+		'0 is the center, 127 the edge. An empty box uses the value for fewer buttons held.',
 	'wider-help': 'The boxes you cannot change are set by the Wider wavedash.',
 	'stick-pages': ['No modifier', 'ModX', 'ModY', 'C-stick'],
 	'one-direction': 'One direction',
@@ -235,20 +248,20 @@ export default {
 	],
 
 	'colors-intro':
-		'Choose a colour, then click the buttons that get it. Click again to take it off.',
-	'color-label': 'Colour',
-	'color-n': 'Colour {{n}}: {{hex}}',
+		'Choose a color, then click the buttons that get it. Click again to take it off.',
+	'color-label': 'Color',
+	'color-n': 'Color {{n}}: {{hex}}',
 	'color-none': 'None',
 	'color-none-help':
-		'No colour of its own: the LED animation shows. This one cannot be changed.',
+		'No color of its own: the LED animation shows. This one cannot be changed.',
 	'color-empty-help':
-		'This place is empty. Give it a colour first, then click the buttons.',
+		'This place is empty. Give it a color first, then click the buttons.',
 	'color-all': 'All buttons',
 	'color-no-light': 'no light',
 	'colors-help':
-		'15 colours for each Profile. MB2 to MB7 have no light. Animations and brightness are on the <0>LED page</0>. All lights together stay under the power limit, so many bright ones are each dimmer.',
+		'15 colors for each Profile. MB2 to MB7 have no light. Animations and brightness are on the <0>LED page</0>. All lights together stay under the power limit, so many bright ones are each dimmer.',
 	'led-page-layout':
-		'The Glyph sets its own lights: their places are fixed, and the colour of each button is on the <0>Glyph page</0>.',
+		'The Glyph sets its own lights: their places are fixed, and the color of each button is on the <0>Glyph page</0>.',
 
 	'tournament-label': 'Tournament',
 	'tournament-only-melee':
@@ -265,5 +278,5 @@ export default {
 		'This Profile has values of its own. They are kept, but not used while Tournament is on.',
 	'own-values-used': 'This Profile has values of its own. They are in use now.',
 	'tournament-disclaimer':
-		'Passing these checks does not make the Glyph officially approved. Ask the organisers.',
+		'Passing these checks does not make the Glyph officially approved. Ask the organizers.',
 };

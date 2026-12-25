@@ -9,8 +9,9 @@
 
 #include <stdint.h>
 #include <string>
+#include <vector>
 
-// The Glyph's menu, worked with MB1 to MB4 as its bottom row says. A choice
+// The Glyph's menu, worked with MB1 to MB4 as the four keys in its bottom row say. A choice
 // applies and is saved at once; on a console the save waits until the menu
 // closes (GlyphInput::canSave). Only a restart asks first.
 class GlyphMenuScreen : public GPScreen {
@@ -27,28 +28,35 @@ class GlyphMenuScreen : public GPScreen {
     private:
         enum class Page : uint8_t {
             None,
-            // Lists
+            // Lists. Main, PlugInto and Tools show theirs as icons.
             Main, Profiles, PlugInto, PlugType, EditProfile, OppositeDirs, OppositeDirsMode, StickValues, Shields,
-            Wavedash, Turbo, Colors, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
+            Turbo, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
             // Everything else
-            Number, Paint, PaletteFull, SetByTournament, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
+            Number, Colors, PaletteFull, SetByTournament, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
         };
         // What ConfirmRestart does
         enum class Change : uint8_t { Turbo, UsbPort, WebConfig, UpdateFirmware, Plug }; // Plug: plus its index
 
+        // What a row has at its right end. None: its value, if it has one
+        enum class Mark : uint8_t { None, On, Off, Chosen, Locked, Opens };
+
         struct Row {
             const char* label;
             std::string value;
+            Mark mark;
+            const char* word; // what MB4 does here
             Page opens; // None: choose() handles it
             uint8_t id; // which one; the subject of the page it opens
+            uint8_t icon;
         };
         struct Frame {
             Page page;
-            uint8_t subject; // what the page is about, such as an axis
+            uint8_t subject; // what the page is about, such as an axis or a color
             uint8_t cursor;
+            uint8_t first; // the row at the top
             const char* title;
         };
-        static constexpr uint8_t kMaxRows = 30; // all colors; there can be 20 Profiles
+        static constexpr uint8_t kMaxRows = 20; // there can be 20 Profiles
         static constexpr uint8_t kMaxDepth = 6;
 
         GlyphProfile& profile();
@@ -64,11 +72,17 @@ class GlyphMenuScreen : public GPScreen {
         void confirm();
 
         void buildRows();
-        void addRow(const char* label, const std::string& value, Page opens, uint8_t id = 0);
+        void addRow(const char* label, const std::string& value, Mark mark, const char* word, Page opens, uint8_t id = 0,
+            uint8_t icon = 0);
+        void addPage(const char* label, Page opens);
+        void addSwitch(const char* label, bool on, Page opens, uint8_t id = 0, uint8_t icon = 0);
+        void addChoice(const char* label, bool chosen, uint8_t id);
         int numberValue(uint8_t which);
         std::string number(uint8_t which); // as shown
         void changeNumber(uint8_t which, int value);
-        uint32_t paintColor(); // the color of the Paint page
+        glyph::Point numberPoint(uint8_t which);
+        uint32_t paintColor(); // the one the Colors page is on
+        void nextColor(int step);
         void paint(uint64_t buttons);
         void paintAll();
         void savePaint();
@@ -79,17 +93,32 @@ class GlyphMenuScreen : public GPScreen {
         void save();
         void restart(System::BootMode mode);
 
+        void fill(int x, int y, int width, int height, bool dark = false);
+        void fillRounded(int x, int y, int width, int height);
+        void outline(int x, int y, int width, int height);
+        void picture(int x, int y, const uint8_t* bits, uint8_t width, uint8_t height, bool dark = false);
+        void text(int x, int y, const std::string& text, bool dark = false, uint8_t scale = 1);
+        void textAround(int x, int y, const std::string& text, uint8_t scale = 1); // x is the middle
+        void drawSwitch(int x, int y, bool on, bool dark = false);
+        void drawStick(int x, int y, int radius, glyph::Point point);
+        void drawKeys(const uint8_t* first, const uint8_t* second, const uint8_t* third, const uint8_t* fourth,
+            const char* word);
+        void drawTitle();
+        void drawIcons();
         void drawList();
-        void drawNotice(const std::string& first, const std::string& second, const std::string& third,
-            const char* left, const char* right);
+        void drawNumber();
+        void drawColors();
+        void drawNotice(uint8_t icon, const std::vector<std::string>& lines, const char* word = "");
 
         Frame frames[kMaxDepth];
         uint8_t depth = 0;
         Row rows[kMaxRows];
         uint8_t rowCount = 0;
         int previousNumber = 0; // for Undo
+        uint32_t savedColors[glyph::ButtonCount] = {};
         uint32_t previousColors[glyph::ButtonCount] = {}; // for pressing a button again
         uint64_t previousPresses = 0;
+        uint32_t lastActionMs = 0;
         bool leaving = false;
 };
 

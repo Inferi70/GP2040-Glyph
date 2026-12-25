@@ -32,6 +32,9 @@ import {
 	setColorOf,
 	sharedOutputs,
 	socdModeFits,
+	FN,
+	TURBO,
+	onConsoles,
 } from './data';
 import GlyphPicture from './GlyphPicture';
 import NumberBox from './NumberBox';
@@ -257,6 +260,34 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 	);
 };
 
+// What the chosen function does: a sentence, or its name on each console
+const Explained = ({ fn }: { fn: number }) => {
+	const t = useText();
+	const consoles = onConsoles(fn);
+	const group = Object.entries(FUNCTION_GROUPS).find(([, fns]) =>
+		(fns as number[]).includes(fn),
+	)?.[0];
+	if (consoles.length)
+		return (
+			<div className="glyph-consoles mt-3">
+				<Values
+					head={[t('console'), t('console-gets')]}
+					rows={consoles.map(([label, name]) => [
+						label,
+						name || <span className="text-secondary">{t('functions.0')}</span>,
+					])}
+				/>
+				<p className="form-text">{t('consoles-help')}</p>
+			</div>
+		);
+	const key = fn >= TURBO ? (fn === TURBO ? 'turbo' : 'macro') : fn === FN ? 'fn' : group; // prettier-ignore
+	return ['modifiers', 'shields', 'turbo', 'macro', 'fn'].includes(
+		key ?? '',
+	) ? (
+		<p className="mt-3 mb-2">{t(`explained.${key}`)}</p>
+	) : null;
+};
+
 export const ButtonsTab = ({ profile, edit }: TabProps) => {
 	const t = useText();
 	const sharedText = useSharedText();
@@ -312,6 +343,7 @@ export const ButtonsTab = ({ profile, edit }: TabProps) => {
 					</>
 				)}
 			</Row>
+			{chosen !== undefined && <Explained fn={profile.buttons[chosen]} />}
 			<Form.Text>{t('buttons-help')}</Form.Text>
 		</Section>
 	);

@@ -1,5 +1,7 @@
 import { InputMode, SwitchProControllerType } from '@proto/enums';
 
+import { BUTTONS as UPSTREAM } from '../../Data/Buttons';
+
 // Everything here must match headers/glyph/profiles.h. The names of the
 // functions, games and so on are in Locales/en/Glyph.jsx, in the same order.
 
@@ -14,7 +16,7 @@ export type GlyphProfile = {
 	buttons: number[]; // a function for each button
 	socd: number[];
 	sticks: number[];
-	palette: number[]; // red, green and blue of 16 colours
+	palette: number[]; // red, green and blue of 16 colors
 	buttonColors: number[]; // two buttons to a byte, the first in the low half
 };
 
@@ -40,44 +42,44 @@ export const BUTTONS = [
 ];
 export const MB1 = BUTTONS.indexOf('MB1'); // the last one with a light
 
-// Centre of each button in the order of BUTTONS, on a picture 128 wide.
-// From the official firmware's screen layout; the MB row is not in there.
+// Center of each button in the order of BUTTONS, on a picture 128 wide.
+// Measured on a photo of a Glyph. The emulator's window reads them from here.
 export const SPOTS = [
-	[35, 27],
-	[25, 22],
-	[15, 23],
-	[6, 29],
-	[24, 32],
-	[55, 25],
-	[46, 19],
-	[35, 17], // prettier-ignore
-	[93, 27],
-	[102, 23],
-	[112, 24],
-	[122, 29],
-	[93, 17],
-	[102, 13],
-	[112, 14],
-	[122, 19], // prettier-ignore
-	[101, 34],
-	[64, 30],
-	[74, 25],
-	[84, 25],
-	[64, 20],
-	[74, 15],
-	[84, 15],
-	[72, 35], // prettier-ignore
-	[38, 52],
-	[46, 58],
-	[46, 46],
-	[38, 40],
-	[30, 46],
-	[59, 50], // prettier-ignore
-	[90, 52],
-	[82, 58],
-	[82, 46],
-	[90, 40],
-	[98, 46], // prettier-ignore
+	[35.4, 27.9],
+	[25.8, 23.5],
+	[15.4, 24.7],
+	[6, 30.5],
+	[24.3, 32.8],
+	[53.6, 25.9],
+	[44.9, 20],
+	[35, 18], // prettier-ignore
+	[92.6, 27.9],
+	[102.2, 23.5],
+	[112.6, 24.7],
+	[122, 30.5],
+	[93, 18],
+	[102.3, 13.4],
+	[112.6, 14.6],
+	[122.1, 20.4], // prettier-ignore
+	[101.4, 33.5],
+	[62.2, 30.9],
+	[71.8, 26.5],
+	[82.2, 26.5],
+	[62.3, 20.9],
+	[71.8, 16.5],
+	[82.3, 16.6],
+	[70.8, 36.3], // prettier-ignore
+	[38, 52.3],
+	[45.7, 57.7],
+	[46.5, 48.4],
+	[38.7, 43.1],
+	[30.4, 47],
+	[57.9, 50.2], // prettier-ignore
+	[90, 52.3],
+	[82.3, 57.7],
+	[81.5, 48.4],
+	[89.3, 43.1],
+	[97.6, 47], // prettier-ignore
 	[6, 4],
 	[16, 4],
 	[26, 4],
@@ -87,6 +89,7 @@ export const SPOTS = [
 	[66, 4], // prettier-ignore
 ];
 
+export const FN = 45;
 export const TURBO = 46;
 export const FUNCTION_GROUPS = {
 	buttons: [1, 2, 3, 4, 5, 6, 7, 8, 10, 9, 13, 14],
@@ -263,4 +266,42 @@ export const defaultsFor = (
 		(suits.includes(builtIns[index]) ? builtIns[index] : suits[0]);
 	const { name, lastInputMode, lastInputType } = profile;
 	return { ...structuredClone(source), name, lastInputMode, lastInputType };
+};
+
+// The first 28 functions are upstream's gamepad buttons
+const GAMEPAD = [
+	...['B1', 'B2', 'B3', 'B4', 'L1', 'R1', 'L2', 'R2', 'S1', 'S2'],
+	...['L3', 'R3', 'A1', 'A2', 'A3', 'A4'],
+	...count(12, (i) => `E${i}`),
+];
+type Names = Record<string, string>;
+// Where the firmware moves a button to: buttonsForMode() in src/glyph/profiles.cpp
+const SWITCH_MOVES: Names = { B1: 'B2', B2: 'B1', B3: 'B4', B4: 'B3' };
+const GENERIC_MOVES: Names = {
+	...{ B2: 'B3', B3: 'B4', B4: 'B2', R1: 'L1', R2: 'R1', L1: 'L2', L2: 'R2' },
+	...{ L3: 'R3', R3: 'L3' },
+};
+// packReport() in src/drivers/gamecube/gamecube_protocol.cpp
+const GAMECUBE: Names = {
+	...{ B1: 'A', B2: 'B', B3: 'X', B4: 'Y', R1: 'Z', L2: 'L', R2: 'R' },
+	...{ S2: 'Start', S1: 'D-pad left', A1: 'D-pad right' },
+};
+const CONSOLES: [string, Names, Names?][] = [
+	['GameCube / Wii', GAMECUBE],
+	['PC / Xbox', UPSTREAM.xinput],
+	['Switch', UPSTREAM.switch, SWITCH_MOVES],
+	['Switch 2', UPSTREAM.switch2, SWITCH_MOVES],
+	['PlayStation', UPSTREAM.ps4],
+	['Generic USB', UPSTREAM.dinput, GENERIC_MOVES],
+];
+
+// What a function is on each console, '' for nothing. An empty list if it is no gamepad button.
+export const onConsoles = (fn: number): [string, string][] => {
+	const button = GAMEPAD[fn - 1];
+	if (!button) return [];
+	return CONSOLES.map(([label, names, moves = {}]) => {
+		const name = names[moves[button] ?? button] ?? '-';
+		if (name === '-') return [label, ''];
+		return [label, names === UPSTREAM.dinput ? `Button ${name}` : name];
+	});
 };
