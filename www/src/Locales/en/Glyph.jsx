@@ -74,7 +74,7 @@ export default {
 		"Up to 16 plain letters, digits or signs. The Glyph's screen shows it in capitals.",
 	'game-label': 'Game',
 	'game-help':
-		'Sets how the sticks behave where no number can, such as which C direction wins.',
+		'Decides a few things that buttons and stick values cannot. They are listed below.',
 	games: [
 		'Melee',
 		'Brawl / Project M',
@@ -83,6 +83,36 @@ export default {
 		'Rivals 2',
 		'Smash64',
 		'Fighting games',
+	],
+	'games-title': 'What each Game does',
+	'games-intro':
+		'Changing the Game keeps your buttons and stick values. Reset to default then gives you the ones made for that game.',
+	'games-explained': [
+		['The only one with Tournament and the Wavedash choice.'],
+		[
+			'Z sends a light shield and A, so that a grab can also tether. With ModX it is a normal Z.',
+			'Only R uses the shield angles, not L, light shield or mid shield.',
+			'With ModX or ModY, a C direction replaces the shield angle too.',
+			'C up with C left or right goes all the way into the corner.',
+			'Left and right together ignore ModX and ModY, for a longer ledgedash. This needs Opposite Directions to be something other than Neutral.',
+			'If you hold two C directions, the angle is that of the first in this order: right, left, down, up. In every other game it is right, up, left, down.',
+		],
+		[
+			'The angle for “+ shield, down” is used when you hold left, not down.',
+			'ModX angles the C-stick only while the left stick is on a diagonal and no shield is held.',
+		],
+		['Nothing special. The sticks do what the Stick Values page says.'],
+		[
+			'Has the Stick Set choice: our stick values, or those of the official Glyph firmware.',
+		],
+		[
+			'Moving the stick left, right or down also presses the D-pad. Up does not.',
+			'Can also be plugged into a Switch as a SNES, NES or Genesis controller, which have no stick.',
+		],
+		[
+			'Nothing special for the sticks.',
+			'Can also be plugged into a Switch as a SNES, NES or Genesis controller, which have no stick.',
+		],
 	],
 	'plug-label': 'Last plugged into',
 	'plug-help':

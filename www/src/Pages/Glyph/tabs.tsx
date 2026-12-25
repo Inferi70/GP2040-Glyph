@@ -1,4 +1,4 @@
-import { ReactNode, useState } from 'react';
+import { Fragment, ReactNode, useState } from 'react';
 import { Alert, Button, Col, Form, Nav, Row, Table } from 'react-bootstrap';
 import { Trans } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
@@ -85,6 +85,8 @@ const Locked = ({ profile }: { profile: GlyphProfile }) => {
 	);
 };
 
+const GAMES = [0, 1, 2, 3, 4, 5, 6];
+
 const isGoodName = (name: string) => /^(?=.*[!-~])[ -~]{1,16}$/.test(name);
 
 export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
@@ -163,7 +165,7 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 								});
 							}}
 						>
-							{[0, 1, 2, 3, 4, 5, 6].map((game) => (
+							{GAMES.map((game) => (
 								<option key={game} value={game}>
 									{t(`games.${game}`)}
 								</option>
@@ -247,6 +249,25 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 						{t('delete-label')}
 					</Button>
 				</div>
+			</Section>
+			<Section title={t('games-title')}>
+				<p>{t('games-intro')}</p>
+				<dl className="row mb-0">
+					{GAMES.map((game) => (
+						<Fragment key={game}>
+							<dt className="col-sm-3">{t(`games.${game}`)}</dt>
+							<dd className="col-sm-9">
+								<ul className="mb-0 ps-3">
+									{t(`games-explained.${game}`, { joinArrays: '\n' })
+										.split('\n')
+										.map((text) => (
+											<li key={text}>{text}</li>
+										))}
+								</ul>
+							</dd>
+						</Fragment>
+					))}
+				</dl>
 			</Section>
 			<Section title={t('all-profiles-title')}>
 				<Form.Check
