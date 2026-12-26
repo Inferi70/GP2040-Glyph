@@ -20,6 +20,11 @@ public:
     // Listens for a console. If there is one it is answered from here on.
     static bool detect();
 
+    // For a console that starts after that. The main loop calls it in the USB
+    // modes, where the line is still answered until a USB host is found. True
+    // once, when there is a console.
+    static bool detectLate();
+
     virtual void initialize();
     virtual bool process(Gamepad * gamepad);
     virtual void initializeAux() {}

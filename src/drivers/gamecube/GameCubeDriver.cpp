@@ -10,6 +10,8 @@
 #include "hardware/timer.h"
 #include "hardware/watchdog.h"
 
+#include "tusb.h"
+
 #include "joybus.pio.h"
 #include "ws2812.pio.h"
 
@@ -21,6 +23,9 @@ static constexpr uint kStateMachine = 3;
 static_assert(sizeof(joybus_program_instructions) + sizeof(ws2812_program_instructions) <=
     PIO_INSTRUCTION_COUNT * sizeof(uint16_t), "no room beside the LED program");
 
+// USB host insists on channel 0 and starts later, so not just any free one
+static constexpr uint kDmaChannel = 11;
+
 static constexpr uint kPin = CONSOLE_JOYBUS_DATA_PIN;
 static constexpr uint32_t kPinMask = uint32_t{1} << (kPin & 31);
 // The last bit is read in its middle. The reply starts after the stop bit that follows.
@@ -28,7 +33,7 @@ static constexpr uint32_t kReplyDelayUs = 4;
 static constexpr uint32_t kLineHighTimeoutUs = 30;
 // Longer than any pause inside a command
 static constexpr uint32_t kQuietUs = 100;
-// shortcut: as long as HayBox listens, not tried on a console yet; tune it there, as it delays every USB start
+// As long as HayBox listens. It delays every USB start; detectLate() finds a console that needs longer.
 static constexpr uint32_t kDetectMs = 100;
 
 // Replies as the PIO program takes them, one byte per word. In RAM, because the
@@ -40,8 +45,8 @@ static volatile uint32_t lastByteUs;
 static uint32_t lastFallUs; // as noticed by recover()
 static volatile bool consoleSeen;
 static bool running;
+static bool listening; // in a USB mode, until a USB host answers
 static uint programOffset;
-static uint dmaChannel;
 
 template <size_t N>
 static void encode(uint32_t (&words)[N], const uint8_t (&bytes)[N]) {
@@ -96,7 +101,7 @@ static void __no_inline_not_in_flash_func(onByte)() {
             }
         }
         restart(joybus_offset_write); // goes back to reading by itself
-        dma_channel_transfer_from_buffer_now(dmaChannel, words, count);
+        dma_channel_transfer_from_buffer_now(kDmaChannel, words, count);
     }
 }
 
@@ -115,10 +120,10 @@ static void start() {
     pio_sm_config config = joybus_program_get_config(JOYBUS_PIO, kStateMachine, programOffset, kPin);
     joybus_program_receive_init(JOYBUS_PIO, kStateMachine, programOffset, kPin, &config);
 
-    dmaChannel = dma_claim_unused_channel(true);
-    dma_channel_config dma = dma_channel_get_default_config(dmaChannel); // 32 bits, moves through memory
+    dma_channel_claim(kDmaChannel);
+    dma_channel_config dma = dma_channel_get_default_config(kDmaChannel); // 32 bits, moves through memory
     channel_config_set_dreq(&dma, pio_get_dreq(JOYBUS_PIO, kStateMachine, true));
-    dma_channel_configure(dmaChannel, &dma, &JOYBUS_PIO->txf[kStateMachine], nullptr, 0, false);
+    dma_channel_configure(kDmaChannel, &dma, &JOYBUS_PIO->txf[kStateMachine], nullptr, 0, false);
 
     irq_set_exclusive_handler(PIO1_IRQ_0, onByte);
     irq_set_priority(PIO1_IRQ_0, PICO_HIGHEST_IRQ_PRIORITY);
@@ -131,8 +136,8 @@ static void stop() {
     irq_set_enabled(PIO1_IRQ_0, false);
     pio_set_irq0_source_enabled(JOYBUS_PIO, pis_sm3_rx_fifo_not_empty, false);
     irq_remove_handler(PIO1_IRQ_0, onByte);
-    dma_channel_abort(dmaChannel);
-    dma_channel_unclaim(dmaChannel);
+    dma_channel_abort(kDmaChannel);
+    dma_channel_unclaim(kDmaChannel);
     pio_sm_set_enabled(JOYBUS_PIO, kStateMachine, false);
     pio_sm_set_consecutive_pindirs(JOYBUS_PIO, kStateMachine, kPin, 1, false);
     pio_remove_program_and_unclaim_sm(&joybus_program, JOYBUS_PIO, kStateMachine, programOffset);
@@ -176,12 +181,25 @@ bool GameCubeDriver::detect() {
     const absolute_time_t end = make_timeout_time_ms(kDetectMs);
     while (!consoleSeen && !time_reached(end))
         recover();
-    if (!consoleSeen)
+    listening = !consoleSeen;
+    return consoleSeen;
+}
+
+bool GameCubeDriver::detectLate() {
+    if (!listening)
+        return false;
+    if (tud_mounted()) {
+        listening = false;
         stop();
+        return false;
+    }
+    recover();
+    listening = !consoleSeen;
     return consoleSeen;
 }
 
 void GameCubeDriver::initialize() {
+    listening = false;
     if (!running)
         start();
 }
@@ -196,7 +214,7 @@ bool GameCubeDriver::process(Gamepad * gamepad) {
 
     // While a report is being sent it stays as it is; the next pass updates it
     const uint32_t interrupts = save_and_disable_interrupts();
-    if (!dma_channel_is_busy(dmaChannel))
+    if (!dma_channel_is_busy(kDmaChannel))
         memcpy(reportWords, words, sizeof(reportWords));
     restore_interrupts(interrupts);
     return true;
