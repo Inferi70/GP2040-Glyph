@@ -94,6 +94,15 @@ void FlashPROM::commit()
 	flashWriteAlarm = add_alarm_in_ms(EEPROM_WRITE_WAIT, writeToFlash, writeCache, true);
 }
 
+bool FlashPROM::cancel()
+{
+	if (flashWriteAlarm == 0)
+		return false;
+	cancel_alarm(flashWriteAlarm);
+	flashWriteAlarm = 0;
+	return true;
+}
+
 void FlashPROM::reset()
 {
 	memset(writeCache, 0, EEPROM_SIZE_BYTES);

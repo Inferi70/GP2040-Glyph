@@ -2713,6 +2713,8 @@ bool ConfigUtils::save(Config& config)
     if (animStation.IsTestModeActive())
         config.animationOptions.baseProfileIndex = animStation.GetSavedMode();
 
+    const bool wasWaiting = EEPROM.cancel();
+
     // Encode the data directly into the cache of FlashPROM
     pb_ostream_t outputStream = pb_ostream_from_buffer(EEPROM.writeCache, EEPROM_SIZE_BYTES - sizeof(ConfigFooter));
     const bool encoded = pb_encode(&outputStream, Config_fields, &config);
@@ -2734,6 +2736,8 @@ bool ConfigUtils::save(Config& config)
     if (newFooter == oldFooter)
     {
         // The data has not changed, no saving neccessary.
+        if (wasWaiting)
+            EEPROM.commit();
         return true;
     }
 

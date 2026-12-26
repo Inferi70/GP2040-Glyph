@@ -29,6 +29,9 @@ class FlashPROM
 	public:
 		void start();
 		void commit();
+		// Stops a write that waits. Call it before changing writeCache, or the write may start halfway through
+		// that and put its number in the new data. Returns true if there was one: then commit() again.
+		bool cancel();
 		void reset();
 
 		// The copy to try first, and the one to fall back on
