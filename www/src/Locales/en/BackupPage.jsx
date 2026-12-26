@@ -19,5 +19,6 @@ export default {
 	'api-addons-text': 'Add-Ons',
 	'api-heTrigger-text': 'Hall Effect Trigger',
 	'api-glyph-text': 'Glyph Profiles',
+	'api-usbPort-text': 'USB Port',
 	'api-splash-text': 'Splash Image',
 };

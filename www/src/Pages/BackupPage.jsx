@@ -7,6 +7,7 @@ import cloneDeep from 'lodash/cloneDeep';
 
 import Section from '../Components/Section';
 import WebApi from '../Services/WebApi';
+import { hexToInt } from '../Services/Utilities';
 import useGlyphStore, {
 	getGlyphOptions,
 	setGlyphOptions,
@@ -27,7 +28,13 @@ const API_BINDING = {
 	},
 	gamepad: {
 		get: WebApi.getGamepadOptions,
-		set: WebApi.setGamepadOptions,
+		// The board sends the USB IDs as hex text, but takes them as numbers
+		set: (options) =>
+			WebApi.setGamepadOptions({
+				...options,
+				usbVendorID: hexToInt(options.usbVendorID),
+				usbProductID: hexToInt(options.usbProductID),
+			}),
 	},
 	keyboard: {
 		get: WebApi.getKeyMappings,
@@ -76,6 +83,15 @@ const API_BINDING = {
 const GLYPH_API_BINDING = {
 	...API_BINDING,
 	glyph: { get: getGlyphOptions, set: setGlyphOptions },
+	// Only the switch. The pins are fixed, and the screen's are in there too
+	usbPort: {
+		get: async (setLoading) => {
+			const { peripheral } = await WebApi.getPeripheralOptions(setLoading);
+			return { enabled: peripheral.usb0.enabled };
+		},
+		set: ({ enabled }) =>
+			WebApi.setPeripheralOptions({ peripheral: { usb0: { enabled } } }),
+	},
 };
 
 export default function BackupPage() {
