@@ -10,6 +10,20 @@
 	}
 }
 
+.btn.glyph-help {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1.6rem;
+	height: 1.6rem;
+	padding: 0;
+	font-size: 0.9rem;
+	font-weight: 700;
+	line-height: 1;
+	border-radius: 50%;
+}
+
 .glyph-save {
 	position: sticky;
 	bottom: 0;
@@ -144,6 +158,10 @@
 }
 
 @media (max-width: 767px) {
+	.glyph-help-text table {
+		font-size: 0.8rem;
+	}
+
 	.glyph-number {
 		width: 2.9rem;
 		padding-right: 0.1rem;

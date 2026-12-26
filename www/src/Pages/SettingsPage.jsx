@@ -232,7 +232,7 @@ const PS4_MODES = [
 	{ labelKey: 'ps4-mode-options.arcadestick', value: 7 },
 ];
 
-const SWITCH_PRO_CONTROLLER_TYPES = [
+export const SWITCH_PRO_CONTROLLER_TYPES = [
 	{
 		labelKey: 'pro',
 		value: SwitchProControllerType.SWITCH_PRO_CONTROLLER_TYPE_PRO,
@@ -559,7 +559,7 @@ const KEYBOARD_INTERFACE_XINPUT_MODES = [
 	},
 ];
 
-const SWITCH2_PRO_IDENTITIES = [
+export const SWITCH2_PRO_IDENTITIES = [
 	{ labelKey: 'pro2', value: Switch2ProIdentity.SWITCH2_PRO_IDENTITY_PRO },
 	{
 		labelKey: 'gamecube',

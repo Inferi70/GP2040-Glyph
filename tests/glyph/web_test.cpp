@@ -1,12 +1,15 @@
 #include "glyph/glyph_web.h"
 #include "glyph/profiles.h"
+#include "glyph/stick_output.h"
 
+#include <ArduinoJson.h>
 #include "base64.h"
 #include "gamepad/GamepadState.h"
 #include "pb_encode.h"
 
 #include <stdio.h>
 #include <string.h>
+#include <set>
 #include <string>
 
 using namespace glyph;
@@ -260,11 +263,30 @@ static void testConsoles()
     const std::string json = consolesToJson();
     printf("%s\n", json.c_str());
     CHECK(json.find("{\"name\":\"Switch\",\"left\":[[1700,1700],[1700,1700],[1700,1700],[1700,1700]],\"right\":[[1700,1700]") != std::string::npos);
-    CHECK(json.find("{\"name\":\"Switch 2\",\"left\":[[1582,1582],[1615,1615],[1521,1521],[1561,1561]],\"right\":[[1578,1578],[1525,1525],[1541,1541],[1605,1605]]}") != std::string::npos);
+    CHECK(json.find("{\"name\":\"Switch 2\",\"left\":[[1582,1582],[1615,1615],[1521,1521],[1561,1561]],\"right\":[[1578,1578],[1525,1525],[1541,1541],[1605,1605]],\"for\":[[19,0],[19,1]]}") != std::string::npos);
     CHECK(json.find("\"left\":[[127,128],[127,127],[127,128],[127,127]]") != std::string::npos);
     CHECK(json.find("\"left\":[[32767,32768],[32767,32767],[32767,32767],[32767,32768]]") != std::string::npos);
     // A single Joy-Con 2 has one stick, held sideways
     CHECK(json.find("\"left\":[[1188,1188],[1222,1222],[1190,1190],[1210,1210]],\"right\":[]") != std::string::npos);
+
+    // Every Input Mode with a stick is under the choice that has its steps
+    static DynamicJsonDocument doc(16384);
+    CHECK(deserializeJson(doc, json) == DeserializationError::Ok);
+    std::set<int> listed;
+    for (const JsonObject console : doc.as<JsonArray>()) {
+        for (const JsonArray controller : console["for"].as<JsonArray>()) {
+            const InputMode mode = controller[0].as<InputMode>();
+            listed.insert(mode);
+            for (const bool right : {false, true}) {
+                const JsonArray sides = console[right ? "right" : "left"];
+                const StickAxis axes[] = {right ? StickAxis::RightX : StickAxis::LeftX, right ? StickAxis::RightY : StickAxis::LeftY};
+                for (size_t side = 0; side < sides.size(); side++)
+                    CHECK(sides[side][0] == stickSteps(stickRange(mode, controller[1], axes[side / 2]), side % 2));
+            }
+        }
+    }
+    CHECK((listed == std::set<int>{INPUT_MODE_XINPUT, INPUT_MODE_SWITCH, INPUT_MODE_PS3, INPUT_MODE_PS4, INPUT_MODE_XBONE, INPUT_MODE_XBOXORIGINAL,
+        INPUT_MODE_PS5, INPUT_MODE_GENERIC, INPUT_MODE_SWITCH_PRO, INPUT_MODE_SINPUT, INPUT_MODE_SWITCH2_PRO}));
 }
 
 int main()

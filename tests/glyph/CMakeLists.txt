@@ -55,7 +55,7 @@ target_link_libraries(stick_output_test glyph)
 add_test(NAME stick_output COMMAND stick_output_test)
 
 add_executable(web_test web_test.cpp)
-target_link_libraries(web_test glyph)
+target_link_libraries(web_test glyph ArduinoJson)
 add_test(NAME web COMMAND web_test)
 add_executable(web_dev web_dev.cpp) # for the web config's development server
 target_link_libraries(web_dev glyph)

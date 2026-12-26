@@ -15,7 +15,8 @@ std::string optionsToJson(const GlyphOptions& options);
 std::string builtInsToJson();
 
 // The stick ranges of the consoles on USB. For each stick left, right, up and
-// down: the steps that 100% is made of, and where full tilt goes.
+// down: the steps that 100% is made of, and where full tilt goes. Then the
+// Input Modes, with their controller types, that send these steps.
 std::string consolesToJson();
 
 // Takes over all settings, or none if anything is wrong with them. The reply

@@ -74,8 +74,7 @@ export default {
 	'name-help':
 		"Up to 16 plain letters, digits or signs. The Glyph's screen shows it in capitals.",
 	'game-label': 'Game',
-	'game-help':
-		'Decides a few things that buttons and stick values cannot. They are listed below.',
+	'game-help': 'Pick the game you play. Click ? to see what each one changes.',
 	games: [
 		'Melee',
 		'Brawl / Project M',
@@ -85,33 +84,44 @@ export default {
 		'Smash64',
 		'Fighting games',
 	],
-	'games-title': 'What each Game does',
-	'games-intro':
-		'Changing the Game keeps your buttons and stick values. Reset to default then gives you the ones made for that game.',
+	// For each game: what it is for, then how it plays differently
 	'games-explained': [
-		['The only one with Tournament and the Wavedash choice.'],
 		[
-			'Only R uses the shield angles, not L, light shield or mid shield.',
-			'With ModX or ModY, a C direction replaces the shield angle too.',
-			'C up with C left or right goes all the way into the corner.',
-			'Left and right together ignore ModX and ModY, for a longer ledgedash. This needs Opposite Directions to be something other than Neutral.',
-			'If you hold two C directions, the angle is that of the first in this order: right, left, down, up. In every other game it is right, up, left, down.',
+			'For Melee on a GameCube, Wii or emulator. Reset gives you the values of the firmware Genesis allows, with Tournament on.',
+			'Tournament: only Melee has it. It makes the Glyph follow the tournament rules, see the ? on the Tournament page.',
+			'Wavedash: only Melee has it. It sets the angle of your air dodge with ModX.',
+			'With Tournament off, every button does what the Stick Values page says.',
 		],
 		[
-			'The angle for “+ shield, down” is used when you hold left, not down.',
-			'ModX angles the C-stick only while the left stick is on a diagonal and no shield is held.',
-		],
-		['Nothing special. The sticks do what the Stick Values page says.'],
-		[
-			'Has the Stick Set choice: our stick values, or those of the official Glyph firmware.',
-		],
-		[
-			'Nothing special for the sticks.',
-			'Can also be plugged into a Switch as a SNES, NES or Genesis controller. These have no stick, so use the D-pad buttons.',
+			'For Brawl, Project M and Project+. Reset gives you the values of HayBox, a common firmware for box controllers.',
+			'Air dodge angles come from R only. Example: ModX + right + down + R gives the “+ shield” angle. The same with L gives the angle without shield.',
+			'C buttons win over shield. Example: ModX + right + up + R + C up gives the C up angle, not the shield angle.',
+			'Longer ledgedash: hold left and right together with ModX, and the stick goes all the way to the side as if ModX was not held. For this, set Opposite Directions for the left stick to Last one wins or First one wins.',
+			'C up with C left or C right goes all the way into the corner. C down with a side uses the C-stick diagonal value, to slide off a platform.',
+			'With two C buttons held, the angle is that of the first in this order: right, left, down, up. In the other games it is right, up, left, down.',
 		],
 		[
-			'Nothing special for the sticks.',
-			'Can also be plugged into a Switch as a SNES, NES or Genesis controller, which have no stick.',
+			'For Ultimate. Reset gives you the values of HayBox on a GameCube adapter, and on USB values that Ultimate reads the same way.',
+			'Smash attacks stay straight unless you aim. Example: ModX + C right is a straight forward smash. Hold right and up on the left stick too, and it is angled up. In Melee, up alone is enough.',
+			'With a shield button held, the C-stick is never angled.',
+			'ModY + shield has two angles, one for each side: holding left uses “+ shield, down”, holding right uses “+ shield”. In the other games up and down decide this.',
+		],
+		[
+			'For the first Rivals of Aether. Reset gives you the values of HayBox.',
+			'No exceptions: every button does what the Stick Values page says. That also makes it a good choice for a platform fighter that is not in this list.',
+		],
+		[
+			'For Rivals of Aether II. Reset gives you our own values.',
+			'Stick Set: only Rivals 2 has it. It switches between your values and those of the official Glyph firmware.',
+			'Otherwise no exceptions, as in Rivals.',
+		],
+		[
+			'For Smash 64. Reset gives you the full stick in every direction, no ModX or ModY button, and a layout for the N64 controller of a Switch.',
+			"Can also be a SNES, NES or Genesis controller on a Switch. The Glyph's menu does not offer those for the games above. They have no stick, so you move with the D-pad buttons.",
+		],
+		[
+			'For Street Fighter, Tekken and the like. Reset gives you a layout that moves with the D-pad, with punches and kicks under your right hand. The sticks go all the way, without ModX or ModY.',
+			'Can also be a SNES, NES or Genesis controller on a Switch, as Smash64 can.',
 		],
 	],
 	'plug-label': 'Last plugged into',
@@ -133,6 +143,7 @@ export default {
 	'buttons-none-chosen': 'No button chosen',
 	'buttons-help':
 		'MB1 to MB4 also work the menu, and holding MB1 opens it. Turbo and macros do nothing while Tournament is on.',
+	'function-label': 'Function',
 	'function-of': 'What {{button}} does',
 	console: 'Plugged into',
 	'console-gets': 'It acts as',
@@ -228,6 +239,13 @@ export default {
 	'sticks-usb-intro':
 		'Used when the Glyph is plugged into anything but a GameCube or Wii. The Glyph keeps each value as a percentage of a fully tilted stick, and every console gets that in its own steps. An empty box uses the value for fewer buttons held. Click a box, and what each console gets is below the tables.',
 	'steps-label': 'Type the steps of',
+	'controllers-setting': 'On the Settings page',
+	'controllers-menu': "In the Glyph's menu",
+	'controllers-choose': 'Choose here',
+	'controllers-steps': 'Steps, center to edge',
+	'controllers-gamecube': 'The GameCube / Wii tab',
+	'controllers-no-stick':
+		'These have no stick, so there is nothing to choose: {{names}}.',
 	'sent-title': '{{label}}: {{percent}} of full tilt',
 	'sent-empty': '{{label}}: empty',
 	'sent-help':
@@ -275,6 +293,205 @@ export default {
 	'plot-z': '+ Z',
 	'plot-modx': '+ ModX',
 	'plot-side': 'one direction',
+
+	'help-label': 'Help: {{title}}',
+	help: {
+		game: {
+			title: 'What each Game does',
+			intro: [
+				'The Game decides three things: what Reset to default gives you, how some buttons work together, and which extra choices you see.',
+				'Changing the Game keeps your buttons and stick values. To get the ones made for that game, use Reset to default afterwards.',
+			],
+		},
+		buttons: {
+			title: 'What each function is on your console',
+			intro: [
+				'You choose a function for each button of the Glyph, and each console calls that function something else. A dash means that the console does not have it.',
+				'The functions that move the sticks, and ModX and ModY, work the same on every console that has a stick.',
+			],
+		},
+		lists: {
+			title: 'GameCube values and USB values',
+			intro: [
+				'Every Profile keeps two lists of stick values. The Glyph uses the right one by itself, so you never have to switch.',
+			],
+			items: [
+				[
+					'GameCube / Wii',
+					'Used on a GameCube, a Wii or a GameCube adapter. 0 is the center and 127 is the edge.',
+				],
+				[
+					'USB: every other console',
+					'Used on a PC, Switch, PlayStation, Xbox and everything else with a USB cable. The Glyph keeps a percentage, because each of these counts in its own steps.',
+				],
+				[
+					'Changing a value',
+					'Changes it in the open list only. To change both, change it on both tabs.',
+				],
+				[
+					'Tournament and Official',
+					'Send the GameCube values on every console, so the two tabs are hidden.',
+				],
+			],
+		},
+		steps: {
+			title: 'Which steps to choose',
+			intro: [
+				'A controller does not say how far its stick is tilted in percent. It counts steps from the center, and each kind of controller has another number of them.',
+				'Choose the console you play on. The boxes then show its steps, and you can type them. This only changes how the numbers look: the Glyph keeps one percentage for each value and uses it on every console.',
+			],
+			notes: [
+				'“Nintendo Switch” is an older mode of GP2040-CE with larger steps. For a Switch, “Nintendo Switch Pro” is the better one.',
+				'A PS3 with Wheel as its device type has finer steps than the table says. It still gets the right percentage.',
+			],
+		},
+		boxes: {
+			title: 'How to read the stick values',
+			items: [
+				[
+					'No modifier, ModX, ModY',
+					'What the left stick does without a modifier button, or while you hold ModX or ModY. With both held, the C buttons are a D-pad.',
+				],
+				['C-stick', 'What the C buttons do.'],
+				[
+					'Side, up / down',
+					'You hold one direction. The value works to both sides.',
+				],
+				[
+					'Diagonal: X, Y',
+					'You hold two directions, such as right and up. X is how far to the side, Y is how far up or down.',
+				],
+				['C right, C up…', 'You also hold that C button.'],
+				['+ A, + B', 'You also hold A or B.'],
+				[
+					'+ shield',
+					'You also hold L, R, light shield or mid shield. In Brawl / Project M only R counts. “Down” is for the lower diagonals; in Ultimate it is for the left ones.',
+				],
+				[
+					'An empty box',
+					'Has no value of its own. The Glyph uses the next one that fits, in the order below.',
+				],
+				[
+					'More than one fits',
+					'The first that has a value counts. One direction: A, shield, B (only to the side), alone. Diagonal: shield, A, C with B, C, B, alone. In Brawl / Project M, C comes before shield.',
+				],
+				[
+					'The picture',
+					'A dot for each value, in the colors listed under it. The outer circle is the edge.',
+				],
+			],
+		},
+		wavedash: {
+			title: 'Wavedash',
+			intro: [
+				'The left stick while you hold ModX, a diagonal and a shield button. That is the angle of your air dodge into the ground.',
+			],
+			items: [
+				['Legacy: 51, 30', 'The steeper angle.'],
+				[
+					'Wider: 54, 25',
+					'A flatter angle, which slides further. Its boxes on the ModX page are locked.',
+				],
+			],
+			notes: [
+				'With Tournament on, the Ruleset may still change the angle: see the ? on the Tournament page.',
+			],
+		},
+		'stick-set': {
+			title: 'Stick Set',
+			items: [
+				['Ours', 'The values on this page, which you can change.'],
+				[
+					'Official',
+					'The values of the official Glyph firmware 1.0.8b, the same on every console. They are locked. Your own values are kept and come back with Ours.',
+				],
+			],
+		},
+		shields: {
+			title: 'Light and mid shield',
+			intro: [
+				'These two functions press R only part of the way, for a shield between nothing and full. You put them on a button on the Button Layout page.',
+			],
+			items: [
+				[
+					'The number',
+					'How far R is pressed: 0 is not at all, and a full L or R press sends 140.',
+				],
+				[
+					'Works on',
+					'GameCube, PC, PlayStation, Xbox, and the GameCube Controller type on a Switch 2.',
+				],
+				[
+					'Does nothing on',
+					'A Switch, and a Switch 2 as any other controller. Their triggers are only on or off. The older Switch mode and Generic HID do nothing with it either.',
+				],
+				[
+					'Send how far L and R are pressed',
+					'Must be on for these two to work. Turn it off for a game that has trouble with half presses.',
+				],
+				[
+					'Stick angles',
+					'Holding one also counts as “+ shield” on the Stick Values page, except in Brawl / Project M.',
+				],
+			],
+		},
+		socd: {
+			title: 'What each choice does',
+			intro: [
+				'A stick cannot point left and right at the same time, but two buttons can be held together. Each choice is explained for holding left first, and then right too.',
+			],
+			items: [
+				['Neutral', 'Neither: the stick goes to the center.'],
+				['Last one wins', 'Right, because you pressed it last.'],
+				['First one wins', 'Left, because you pressed it first.'],
+				[
+					'Send both',
+					'Both, and the game decides. Only the D-pad can do this.',
+				],
+				['Up wins', 'Only for up and down: up, whichever you pressed first.'],
+			],
+			notes: [
+				'If you let go of one of the two, the other one counts again in every choice.',
+			],
+		},
+		tournament: {
+			title: 'What the Tournament rules mean',
+			intro: [
+				'With Tournament on, the Glyph plays by the rules of the firmware Genesis allows, on every console. You keep your button layout, colors and Wavedash choice.',
+			],
+			items: [
+				[
+					'One button for each output',
+					'Two buttons may not do the same, such as two A buttons.',
+				],
+				[
+					'Opposite directions',
+					'On the sticks, left and right together give the center, as do up and down. The D-pad sends both.',
+				],
+				[
+					'Stick values and shields',
+					'Fixed. Your own are kept, and come back when you turn Tournament off.',
+				],
+				[
+					'Travel time',
+					'The stick takes a few milliseconds to reach a new position, as it does with a thumb.',
+				],
+				[
+					'Fuzzing',
+					'Each new position is at random up to one step off, as no thumb hits the same one every time.',
+				],
+				[
+					'Lockouts',
+					'Very fast inputs that are easy only on buttons are changed or blocked for a moment: repeated SDI, tilts out of an empty pivot, and an up tilt right after a crouch.',
+				],
+				[
+					'Air dodge angle',
+					'With L or R held, the stick stays at least 27° away from straight sideways, up or down when it is on a diagonal.',
+				],
+				['Turbo and macros', 'Do nothing.'],
+			],
+		},
+	},
 
 	'light-shield': 'Light shield',
 	'mid-shield': 'Mid shield',

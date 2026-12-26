@@ -223,6 +223,27 @@ std::string consolesToJson()
         {"Switch 2: Joy-Con 2 (L)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_LEFT, true},
         {"Switch 2: Joy-Con 2 (R)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT, true},
     };
+    // All that have a stick, by their place in consoles. A PS3 wheel has finer steps than its group.
+    static constexpr struct { uint8_t console; InputMode mode; uint8_t type; } controllers[] = {
+        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO},
+        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_N64},
+        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_PAIR},
+        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT},
+        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT},
+        {1, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_PRO},
+        {1, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_GAMECUBE},
+        {2, INPUT_MODE_XINPUT, 0},
+        {2, INPUT_MODE_SINPUT, 0},
+        {2, INPUT_MODE_XBONE, 0},
+        {2, INPUT_MODE_XBOXORIGINAL, 0},
+        {3, INPUT_MODE_PS5, 0},
+        {3, INPUT_MODE_PS4, 0},
+        {3, INPUT_MODE_PS3, 0},
+        {3, INPUT_MODE_GENERIC, 0},
+        {3, INPUT_MODE_SWITCH, 0}, // upstream's older one
+        {4, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_LEFT},
+        {5, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT},
+    };
     std::string json = "[";
     for (const auto& console : consoles) {
         const auto stick = [&](StickAxis x, StickAxis y) {
@@ -236,7 +257,12 @@ std::string consolesToJson()
             return "[" + sides + "]";
         };
         json += std::string(json.size() > 1 ? "," : "") + "{\"name\":\"" + console.name + "\",\"left\":" +
-            stick(StickAxis::LeftX, StickAxis::LeftY) + ",\"right\":" + (console.oneStick ? "[]" : stick(StickAxis::RightX, StickAxis::RightY)) + "}";
+            stick(StickAxis::LeftX, StickAxis::LeftY) + ",\"right\":" + (console.oneStick ? "[]" : stick(StickAxis::RightX, StickAxis::RightY)) + ",\"for\":[";
+        for (const auto& controller : controllers) {
+            if (&consoles[controller.console] == &console)
+                json += (json.back() == '[' ? "[" : ",[") + std::to_string(controller.mode) + "," + std::to_string(controller.type) + "]";
+        }
+        json += "]}";
     }
     return json + "]";
 }

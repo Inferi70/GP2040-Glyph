@@ -1,6 +1,11 @@
 import { InputMode, SwitchProControllerType } from '@proto/enums';
 
 import { BUTTONS as UPSTREAM } from '../../Data/Buttons';
+import { INPUT_MODE_OPTIONS } from '../../Data/InputBootModes';
+import {
+	SWITCH2_PRO_IDENTITIES,
+	SWITCH_PRO_CONTROLLER_TYPES,
+} from '../SettingsPage';
 
 // Everything here must match headers/glyph/profiles.h. The names of the
 // functions, games and so on are in Locales/en/Glyph.jsx, in the same order.
@@ -199,9 +204,14 @@ export const tiltOf = (value: number) =>
 
 // From /api/getGlyphConsoles. For each stick left, right, up and down: the
 // steps that 100% is made of, and where full tilt goes. A single Joy-Con has no
-// right stick.
+// right stick. Then the Input Modes and controller types that send these steps.
 type Sides = [number, number][];
-export type StickConsole = { name: string; left: Sides; right: Sides };
+export type StickConsole = {
+	name: string;
+	left: Sides;
+	right: Sides;
+	for: [mode: number, type: number][];
+};
 export const [LEFT, RIGHT, UP, DOWN] = [0, 1, 2, 3];
 
 export const isCStick = (offset: number) =>
@@ -301,6 +311,33 @@ export const PLUGS = [
 	{ label: 'Xbox: Original', mode: InputMode.INPUT_MODE_XBOXORIGINAL, type: 0 },
 ];
 export const NO_PLUG = InputMode.INPUT_MODE_CONFIG;
+
+// Every controller that the Settings page offers, with the keys of its texts there
+const settingsText = (key: string) => `SettingsPage:${key}`;
+const TYPES = new Map([
+	[
+		InputMode.INPUT_MODE_SWITCH_PRO,
+		{ key: 'switch-pro-controller-type-options', list: SWITCH_PRO_CONTROLLER_TYPES }, // prettier-ignore
+	],
+	[
+		InputMode.INPUT_MODE_SWITCH2_PRO,
+		{ key: 'switch2-pro-identity-options', list: SWITCH2_PRO_IDENTITIES },
+	],
+]);
+export const CONTROLLERS = INPUT_MODE_OPTIONS.flatMap(
+	({ value: mode, labelKey }) => {
+		const types = TYPES.get(mode);
+		const modeText = settingsText(labelKey);
+		return types
+			? types.list.map(({ value, labelKey }) => ({
+					mode,
+					type: value as number,
+					texts: [modeText, settingsText(`${types.key}.${labelKey}`)],
+				}))
+			: [{ mode, type: 0, texts: [modeText] }];
+	},
+);
+
 export const playsWithoutStick = (game: number) => game === 5 || game === 6;
 
 // Buttons that do the same, which Tournament does not allow. Turbo and macros

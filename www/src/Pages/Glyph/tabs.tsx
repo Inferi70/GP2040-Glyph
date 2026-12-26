@@ -1,6 +1,6 @@
 import { Fragment, ReactNode, useState } from 'react';
 import { Alert, Button, Col, Form, Nav, Row, Table } from 'react-bootstrap';
-import { Trans } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 
 import Section from '../../Components/Section';
@@ -10,6 +10,7 @@ import useGlyphStore, { hasOwnValues } from '../../Store/useGlyphStore';
 import {
 	AXES,
 	BUTTONS,
+	CONTROLLERS,
 	FUNCTION_GROUPS,
 	FUNCTION_SIGNS,
 	GAMECUBE_FULL,
@@ -47,6 +48,7 @@ import {
 	onConsoles,
 } from './data';
 import GlyphPicture from './GlyphPicture';
+import Help from './Help';
 import NumberBox from './NumberBox';
 import StickPlot, { PlotPoint } from './StickPlot';
 import { useRememberedTab } from '../../Hooks/useRememberedTab';
@@ -92,6 +94,22 @@ const Locked = ({ profile }: { profile: GlyphProfile }) => {
 		</Alert>
 	);
 };
+
+// A page's name with its help
+const Title = ({ page }: { page: string }) => {
+	const t = useText();
+	return (
+		<span className="d-flex align-items-center gap-2">
+			{t(`page-${page}`)} <Help id={page} />
+		</span>
+	);
+};
+
+const LabelWithHelp = ({ id, text }: { id: string; text: string }) => (
+	<div className="form-label d-flex align-items-center gap-2">
+		{text} <Help id={id} />
+	</div>
+);
 
 const GAMES = [0, 1, 2, 3, 4, 5, 6];
 
@@ -161,8 +179,28 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 						<Form.Text>{t('name-help')}</Form.Text>
 					</Col>
 					<Col sm={6}>
+						<div className="form-label d-flex align-items-center gap-2">
+							{t('game-label')}
+							<Help id="game">
+								{GAMES.map((game) => {
+									const [purpose, ...changes] = t(`games-explained.${game}`, {
+										joinArrays: '\n',
+									}).split('\n');
+									return (
+										<div key={game} className="mb-3">
+											<h3 className="h6 fw-bold mb-1">{t(`games.${game}`)}</h3>
+											<p className="mb-1">{purpose}</p>
+											<ul className="mb-0 ps-3">
+												{changes.map((text) => (
+													<li key={text}>{text}</li>
+												))}
+											</ul>
+										</div>
+									);
+								})}
+							</Help>
+						</div>
 						<FormSelect
-							label={t('game-label')}
 							aria-label={t('game-label')}
 							value={profile.game}
 							onChange={(e) => {
@@ -258,25 +296,6 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 					</Button>
 				</div>
 			</Section>
-			<Section title={t('games-title')}>
-				<p>{t('games-intro')}</p>
-				<dl className="row mb-0">
-					{GAMES.map((game) => (
-						<Fragment key={game}>
-							<dt className="col-sm-3">{t(`games.${game}`)}</dt>
-							<dd className="col-sm-9">
-								<ul className="mb-0 ps-3">
-									{t(`games-explained.${game}`, { joinArrays: '\n' })
-										.split('\n')
-										.map((text) => (
-											<li key={text}>{text}</li>
-										))}
-								</ul>
-							</dd>
-						</Fragment>
-					))}
-				</dl>
-			</Section>
 			<Section title={t('all-profiles-title')}>
 				<Form.Check
 					type="switch"
@@ -320,6 +339,25 @@ const Explained = ({ fn }: { fn: number }) => {
 	) : null;
 };
 
+// Every gamepad button, and what it is on each console
+const AllFunctions = () => {
+	const t = useText();
+	const consoles = onConsoles(1).map(([label]) => label);
+	const buttons = Object.values(FUNCTION_GROUPS)
+		.flat()
+		.map((fn) => ({ fn, names: onConsoles(fn).map(([, name]) => name) }))
+		.filter(({ names }) => names.some(Boolean));
+	return (
+		<Values
+			head={[t('function-label'), ...consoles]}
+			rows={buttons.map(({ fn, names }) => [
+				t(`functions.${fn}`),
+				...names.map((name) => name || '–'),
+			])}
+		/>
+	);
+};
+
 export const ButtonsTab = ({ profile, edit }: TabProps) => {
 	const t = useText();
 	const sharedText = useSharedText();
@@ -336,7 +374,16 @@ export const ButtonsTab = ({ profile, edit }: TabProps) => {
 	};
 
 	return (
-		<Section title={t('page-buttons')}>
+		<Section
+			title={
+				<span className="d-flex align-items-center gap-2">
+					{t('page-buttons')}
+					<Help id="buttons">
+						<AllFunctions />
+					</Help>
+				</span>
+			}
+		>
 			<p>{t('buttons-intro')}</p>
 			<GlyphPicture
 				look={(i) => ({
@@ -453,6 +500,68 @@ const Sent = ({
 			)}
 			<div className="form-text">{t('sent-help')}</div>
 		</div>
+	);
+};
+
+const stepsRange = ({ left, right }: StickConsole) => {
+	const steps = [...left, ...right].map(([size]) => size);
+	return [...new Set([Math.min(...steps), Math.max(...steps)])]
+		.map((size) => size.toLocaleString('en'))
+		.join('–');
+};
+
+// Every controller that the Glyph can be, and whose steps it sends
+const AllControllers = ({ consoles }: { consoles: StickConsole[] }) => {
+	const t = useText();
+	const { t: any } = useTranslation();
+	const nameOf = (texts: string[]) => texts.map((key) => any(key)).join(': ');
+	const find = ([mode, type]: [number, number]) =>
+		CONTROLLERS.find((c) => c.mode === mode && c.type === type);
+	const without = CONTROLLERS.filter(
+		({ mode, type }) =>
+			!consoles.some((c) => c.for.some(([m, t]) => m === mode && t === type)),
+	);
+	return (
+		<>
+			<Table size="sm" responsive>
+				<thead>
+					<tr>
+						<th>{t('controllers-setting')}</th>
+						<th>{t('controllers-menu')}</th>
+						<th>{t('controllers-choose')}</th>
+						<th>{t('controllers-steps')}</th>
+					</tr>
+				</thead>
+				<tbody>
+					{consoles.flatMap((console) =>
+						console.for.map(([mode, type]) => (
+							<tr key={`${mode} ${type}`}>
+								<td>{nameOf(find([mode, type])?.texts ?? [])}</td>
+								<td>
+									{PLUGS.find((p) => p.mode === mode && p.type === type)
+										?.label ?? '–'}
+								</td>
+								<td>
+									<strong>{console.name}</strong>
+								</td>
+								<td>{stepsRange(console)}</td>
+							</tr>
+						)),
+					)}
+					<tr>
+						<td>–</td>
+						<td>{t('sticks-gamecube')}</td>
+						<td>{t('controllers-gamecube')}</td>
+						<td>{GAMECUBE_FULL}</td>
+					</tr>
+				</tbody>
+			</Table>
+			<p>
+				{t('controllers-no-stick', {
+					names: without.map(({ texts }) => nameOf(texts)).join(', '),
+				})}
+			</p>
+		</>
 	);
 };
 
@@ -724,7 +833,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						role="radiogroup"
 						aria-label={t('wavedash-label')}
 					>
-						<div className="form-label">{t('wavedash-label')}</div>
+						<LabelWithHelp id="wavedash" text={t('wavedash-label')} />
 						{[0, 1].map((wavedash) => (
 							<Form.Check
 								inline
@@ -747,7 +856,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						role="radiogroup"
 						aria-label={t('rivals2-sticks-label')}
 					>
-						<div className="form-label">{t('rivals2-sticks-label')}</div>
+						<LabelWithHelp id="stick-set" text={t('rivals2-sticks-label')} />
 						{[0, 1].map((set) => (
 							<Form.Check
 								inline
@@ -783,6 +892,9 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 								</Nav.Link>
 							</Nav.Item>
 						))}
+						<Nav.Item className="align-self-center ms-2">
+							<Help id="lists" />
+						</Nav.Item>
 					</Nav>
 				)}
 				<p className="mb-2">
@@ -791,8 +903,13 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 				</p>
 				{usb && (
 					<div className="mb-3 col-sm-6">
+						<div className="form-label d-flex align-items-center gap-2">
+							{t('steps-label')}
+							<Help id="steps">
+								<AllControllers consoles={consoles} />
+							</Help>
+						</div>
 						<FormSelect
-							label={t('steps-label')}
 							aria-label={t('steps-label')}
 							value={console.name}
 							onChange={(e) => setConsoleName(e.target.value)}
@@ -819,6 +936,9 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 							</Nav.Link>
 						</Nav.Item>
 					))}
+					<Nav.Item className="align-self-center ms-2">
+						<Help id="boxes" />
+					</Nav.Item>
 				</Nav>
 				{page === 0 && withoutModifier()}
 				{page === 1 && withModifier(STICK.modX)}
@@ -843,7 +963,7 @@ export const ShieldsTab = ({ profile, edit }: TabProps) => {
 	return (
 		<>
 			<Locked profile={profile} />
-			<Section title={t('page-shields')}>
+			<Section title={<Title page="shields" />}>
 				<Row className="g-3">
 					{(['light', 'mid'] as const).map((shield) => (
 						<Col sm={6} key={shield}>
@@ -889,7 +1009,7 @@ export const SocdTab = ({ profile, edit }: TabProps) => {
 	return (
 		<>
 			<Locked profile={profile} />
-			<Section title={t('page-socd')}>
+			<Section title={<Title page="socd" />}>
 				<p>{t('socd-intro')}</p>
 				<Row className="g-3">
 					{AXES.map((axis) => (
@@ -1044,7 +1164,7 @@ export const TournamentTab = ({ profile, edit, goTo }: TabProps) => {
 
 	const shared = sharedText(buttons);
 	return (
-		<Section title={t('page-tournament')}>
+		<Section title={<Title page="tournament" />}>
 			<Form.Check
 				type="switch"
 				id="glyph-tournament"
