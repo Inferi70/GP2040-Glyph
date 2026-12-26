@@ -8,6 +8,7 @@ import JSEncrypt from 'jsencrypt';
 import isNil from 'lodash/isNil';
 
 import useProfilesStore from '../Store/useProfilesStore';
+import useGlyphStore from '../Store/useGlyphStore';
 import { AppContext } from '../Contexts/AppContext';
 
 import ContextualHelpOverlay from '../Components/ContextualHelpOverlay';
@@ -1189,6 +1190,7 @@ export default function SettingsPage() {
 		updatePeripherals,
 	} = useContext(AppContext);
 
+	const isGlyph = useGlyphStore((state) => state.isGlyph); // Fn is on no pin there
 	const fetchProfiles = useProfilesStore((state) => state.fetchProfiles);
 	const profiles = useProfilesStore((state) => state.profiles);
 
@@ -3267,14 +3269,15 @@ export default function SettingsPage() {
 													<div hidden={Boolean(values.lockHotkeys)}>
 														<div className="mb-3">
 															<Trans
-																ns="SettingsPage"
+																ns={isGlyph ? 'Glyph' : 'SettingsPage'}
 																i18nKey="hotkey-settings-sub-header"
 																components={{
 																	link_pinmap: <NavLink to="/pin-mapping" />,
+																	link_glyph: <NavLink to="/" />,
 																}}
 															/>
 														</div>
-														{values.fnButtonPin === -1 && (
+														{values.fnButtonPin === -1 && !isGlyph && (
 															<div className="alert alert-warning">
 																{t('SettingsPage:hotkey-settings-warning')}
 															</div>
@@ -3294,7 +3297,9 @@ export default function SettingsPage() {
 																			label="Fn"
 																			type="switch"
 																			className="text my-auto"
-																			disabled={values.fnButtonPin === -1}
+																			disabled={
+																				values.fnButtonPin === -1 && !isGlyph
+																			}
 																			checked={
 																				values[o] && !!values[o]?.auxMask
 																			}

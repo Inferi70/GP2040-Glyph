@@ -553,4 +553,6 @@ export default {
 	'own-values-used': 'This Profile has values of its own. They are in use now.',
 	'tournament-disclaimer':
 		'Passing these checks does not make the Glyph officially approved. Ask the organizers.',
+	'hotkey-settings-sub-header':
+		'With the <strong>Fn</strong> switch on, a hotkey also needs the Fn button. Give a button that function in your <link_glyph>Profile</link_glyph>, under Button Layout. Choose <strong>None</strong> in a list to leave a button out. Hotkeys do nothing while Tournament is on.',
 };
