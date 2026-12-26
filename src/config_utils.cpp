@@ -2510,9 +2510,16 @@ struct ConfigFooter
 
 static const uint32_t FOOTER_MAGIC = 0xd2f1e365;
 
-// Verify that the maximum size of the serialized Config object fits into the allocated flash block
+// Verify that the maximum size of the serialized Config object fits into the allocated flash block.
+// The parts for hardware that the board does not have stay empty, so they don't count: the Glyph has
+// no Hall-effect triggers, and other boards have no Glyph Profiles. save() writes nothing if it ever doesn't fit.
 #if defined(Config_size)
-    static_assert(EEPROM_NUMBER_BYTES + Config_size + sizeof(ConfigFooter) <= EEPROM_SIZE_BYTES, "Maximum size of Config exceeds the maximum size allocated for FlashPROM");
+    #if GLYPH_MATRIX_INPUT_ENABLED
+        static constexpr size_t UNUSED_CONFIG_SIZE = HETriggerOptions_size;
+    #else
+        static constexpr size_t UNUSED_CONFIG_SIZE = GlyphOptions_size;
+    #endif
+    static_assert(EEPROM_NUMBER_BYTES + Config_size - UNUSED_CONFIG_SIZE + sizeof(ConfigFooter) <= EEPROM_SIZE_BYTES, "Maximum size of Config exceeds the maximum size allocated for FlashPROM");
 #else
     #error "Maximum size of Config cannot be determined statically, make sure that you do not use any dynamically sized arrays or strings"
 #endif

@@ -2,6 +2,7 @@
 
 #include "base64.h"
 #include "glyph/profiles.h"
+#include "glyph/stick_output.h"
 #include "inputmodes.h"
 
 #include <ArduinoJson.h>
@@ -16,17 +17,12 @@ namespace glyph
 namespace
 {
 
-constexpr size_t kProfileFields = 14;
+constexpr size_t kProfileFields = 15;
 
 template <typename Field>
 std::string encode(const Field& field)
 {
     return Base64::Encode(reinterpret_cast<const char*>(field.bytes), sizeof(field.bytes));
-}
-
-bool isShield(size_t offset)
-{
-    return offset == offsetof(StickValues, lightShield) || offset == offsetof(StickValues, midShield);
 }
 
 // With Tournament on these are not used, but kept for when it is turned off
@@ -41,12 +37,14 @@ const char* brokenValues(const GlyphProfile& profile)
                 return shields ? "ruleShields" : "ruleSticks";
         }
     }
+    if (memcmp(profile.usbSticks.bytes, genesis.usbSticks.bytes, sizeof(genesis.usbSticks.bytes)) != 0)
+        return "ruleSticks";
     return nullptr;
 }
 
 std::string profileToJson(const GlyphProfile& profile)
 {
-    DynamicJsonDocument doc(JSON_OBJECT_SIZE(kProfileFields) + 400);
+    DynamicJsonDocument doc(JSON_OBJECT_SIZE(kProfileFields) + 640); // the text of the byte fields and the name
     doc["name"] = profile.name;
     doc["game"] = profile.game;
     doc["tournament"] = profile.tournament;
@@ -59,6 +57,7 @@ std::string profileToJson(const GlyphProfile& profile)
     doc["buttons"] = encode(profile.buttons);
     doc["socd"] = encode(profile.socd);
     doc["sticks"] = encode(profile.sticks);
+    doc["usbSticks"] = encode(profile.usbSticks);
     doc["palette"] = encode(profile.palette);
     doc["buttonColors"] = encode(profile.buttonColors);
     std::string json;
@@ -127,14 +126,22 @@ bool socdIsRight(const GlyphProfile& profile)
     return true;
 }
 
+// These have no less specific value to fall back on
+constexpr size_t needed[] = {offsetof(StickValues, up), offsetof(StickValues, down), offsetof(StickValues, left),
+    offsetof(StickValues, right), offsetof(StickValues, cStick), offsetof(StickValues, lightShield), offsetof(StickValues, midShield)};
+
 bool sticksAreRight(const GlyphProfile& profile)
 {
-    // These have no less specific value to fall back on
-    static constexpr size_t needed[] = {offsetof(StickValues, up), offsetof(StickValues, down), offsetof(StickValues, left),
-        offsetof(StickValues, right), offsetof(StickValues, cStick), offsetof(StickValues, lightShield), offsetof(StickValues, midShield)};
     const uint8_t* values = profile.sticks.bytes;
     return std::all_of(values, values + sizeof(profile.sticks.bytes), [](uint8_t value) { return value <= 127; }) &&
         std::none_of(std::begin(needed), std::end(needed), [&](size_t offset) { return values[offset] == 0; });
+}
+
+bool usbSticksAreRight(const GlyphProfile& profile)
+{
+    uint16_t values[sizeof(StickValues)];
+    memcpy(values, profile.usbSticks.bytes, sizeof(values));
+    return std::none_of(std::begin(needed), std::end(needed), [&](size_t offset) { return values[offset] == 0 && !isShield(offset); });
 }
 
 // Returns what is wrong, or nullptr
@@ -167,6 +174,9 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
         return "buttons";
     if (!read(json, "socd", profile.socd) || !socdIsRight(profile)) return "socd";
     if (!read(json, "sticks", profile.sticks) || !sticksAreRight(profile)) return "sticks";
+    if (!json.containsKey("usbSticks")) // an older backup
+        convertToUsb(profile);
+    if (!read(json, "usbSticks", profile.usbSticks) || !usbSticksAreRight(profile)) return "usbSticks";
     if (!read(json, "palette", profile.palette) || paletteColor(profile, 0) != 0) return "palette";
     if (!read(json, "buttonColors", profile.buttonColors)) return "buttonColors";
 
@@ -183,7 +193,10 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
 
 std::string optionsToJson(const GlyphOptions& options)
 {
-    std::string json = "{\"activeProfile\":" + std::to_string(options.activeProfile) +
+    // At once, as growing it would need room for two copies
+    std::string json;
+    json.reserve(100 + options.profiles_count * 800);
+    json += "{\"activeProfile\":" + std::to_string(options.activeProfile) +
         ",\"buttonViewer\":" + (options.buttonViewer ? "true" : "false") +
         ",\"settingsVersion\":" + std::to_string(SettingsVersion) + ",\"profiles\":[";
     for (pb_size_t i = 0; i < options.profiles_count; i++)
@@ -197,6 +210,35 @@ std::string builtInsToJson()
     for (uint8_t i = 0; i < BuiltInProfileCount; i++)
         json += (i > 0 ? "," : "") + profileToJson(builtInProfile(i));
     return json + "]}";
+}
+
+std::string consolesToJson()
+{
+    // Input Modes with the same range share a name
+    static constexpr struct { const char* name; InputMode mode; uint8_t type; bool oneStick; } consoles[] = {
+        {"Switch", INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO, false},
+        {"Switch 2", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_PRO, false},
+        {"PC / Xbox", INPUT_MODE_XINPUT, 0, false},
+        {"PlayStation / Generic USB", INPUT_MODE_PS4, 0, false},
+        {"Switch 2: Joy-Con 2 (L)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_LEFT, true},
+        {"Switch 2: Joy-Con 2 (R)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT, true},
+    };
+    std::string json = "[";
+    for (const auto& console : consoles) {
+        const auto stick = [&](StickAxis x, StickAxis y) {
+            std::string sides;
+            for (const StickAxis axis : {x, y}) {
+                const StickRange range = stickRange(console.mode, console.type, axis);
+                for (const bool forward : {false, true})
+                    sides += (sides.empty() ? "[" : ",[") + std::to_string(stickSteps(range, forward)) + "," +
+                        std::to_string(forward ? range.forward : range.back) + "]";
+            }
+            return "[" + sides + "]";
+        };
+        json += std::string(json.size() > 1 ? "," : "") + "{\"name\":\"" + console.name + "\",\"left\":" +
+            stick(StickAxis::LeftX, StickAxis::LeftY) + ",\"right\":" + (console.oneStick ? "[]" : stick(StickAxis::RightX, StickAxis::RightY)) + "}";
+    }
+    return json + "]";
 }
 
 bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::string& reply)

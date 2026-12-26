@@ -47,7 +47,7 @@ enum class Game : uint8_t { Melee, ProjectM, Ultimate, Rivals, Rivals2, Smash64,
 // Legacy is the angle in StickValues; Wider replaces it.
 enum class Wavedash : uint8_t { Legacy, Wider, Count };
 
-// Ours are the values in StickValues, which the player can change. Official
+// Ours are the Profile's own values, which the player can change. Official
 // replaces all of them but the shields with those of the official Glyph firmware.
 enum class Rivals2Sticks : uint8_t { Ours, Official, Count };
 
@@ -62,30 +62,50 @@ enum SocdAxis : uint8_t {
 // Index into the diagonals that change with the C-stick direction.
 enum CDirection : uint8_t { CNone, CRight, CUp, CLeft, CDown, CDirectionCount };
 
-// Stick values are distances from center, 0 to 127. 0 means not set: the next
-// less specific value is used instead.
-struct Point { uint8_t x, y; };
+// Stick values are distances from center. 0 means not set: the next less
+// specific value is used instead.
+template <typename Value>
+struct PointOf { Value x, y; };
 
-struct ModifierValues {
-    uint8_t side, sideA, sideB, sideShield;      // left or right, alone or while that button is held
-    uint8_t vertical, verticalA, verticalShield; // up or down
-    Point diagonal[CDirectionCount];
-    Point diagonalB[CDirectionCount];
-    Point diagonalA;
-    Point diagonalShield;
-    Point diagonalShieldDown; // not set: diagonalShield
+template <typename Value>
+struct ModifierValuesOf {
+    Value side, sideA, sideB, sideShield;      // left or right, alone or while that button is held
+    Value vertical, verticalA, verticalShield; // up or down
+    PointOf<Value> diagonal[CDirectionCount];
+    PointOf<Value> diagonalB[CDirectionCount];
+    PointOf<Value> diagonalA;
+    PointOf<Value> diagonalShield;
+    PointOf<Value> diagonalShieldDown; // not set: diagonalShield
 };
 
-struct StickValues {
-    uint8_t up, down, left, right; // left stick without a modifier
-    Point diagonalUp, diagonalDown, diagonalShieldDown;
-    ModifierValues modX, modY;
-    uint8_t cStick;
-    Point cStickDiagonal;
-    Point cStickModX; // C-left or C-right with ModX; y follows the left stick
-    uint8_t lightShield, midShield;
-    Point modXDiagonalShieldB; // not set: B does not change the angle with shield
+template <typename Value>
+struct StickValuesOf {
+    Value up, down, left, right; // left stick without a modifier
+    PointOf<Value> diagonalUp, diagonalDown, diagonalShieldDown;
+    ModifierValuesOf<Value> modX, modY;
+    Value cStick;
+    PointOf<Value> cStickDiagonal;
+    PointOf<Value> cStickModX; // C-left or C-right with ModX; y follows the left stick
+    Value lightShield, midShield; // triggers, for all consoles; not used in UsbStickValues
+    PointOf<Value> modXDiagonalShieldB; // not set: B does not change the angle with shield
 };
+
+// A Profile has both. On a GameCube a value is the distance itself, 0 to 127.
+// On USB it is a part of full tilt, 0 to 65535, and stick_output.h turns it into
+// the steps of the controller that the Glyph acts as.
+using ModifierValues = ModifierValuesOf<uint8_t>;
+using StickValues = StickValuesOf<uint8_t>;
+using UsbStickValues = StickValuesOf<uint16_t>;
+enum class StickList : uint8_t { GameCube, Usb };
+
+// By its place in the list, which is the same in both
+constexpr bool isShield(size_t index)
+{
+    return index == offsetof(StickValues, lightShield) || index == offsetof(StickValues, midShield);
+}
+
+// The part of full tilt that a GameCube value is
+constexpr uint16_t tiltOf(uint8_t value) { return (value * 65535u + 63) / 127; }
 
 constexpr uint8_t PaletteColors = 16; // a black color leaves the button to the LED animation
 constexpr uint32_t DefaultColor = 0x22D3EE;
@@ -93,6 +113,7 @@ constexpr uint32_t DefaultColor = 0x22D3EE;
 static_assert(sizeof(GlyphProfile::buttons.bytes) == ButtonCount);
 static_assert(sizeof(GlyphProfile::socd.bytes) == SocdAxisCount);
 static_assert(sizeof(GlyphProfile::sticks.bytes) == sizeof(StickValues));
+static_assert(sizeof(GlyphProfile::usbSticks.bytes) == sizeof(UsbStickValues));
 static_assert(sizeof(GlyphProfile::palette.bytes) == PaletteColors * 3);
 static_assert(sizeof(GlyphProfile::buttonColors.bytes) == (ButtonCount + 1) / 2);
 
@@ -101,7 +122,7 @@ struct Output {
     uint8_t dpad = 0;     // GAMEPAD_MASK_UP etc.
     bool fn = false;
     uint8_t triggers = 0; // bit 0 is Turbo, bits 1 to 6 are Macro1 to Macro6
-    int8_t leftX = 0, leftY = 0, cX = 0, cY = 0; // -127 to 127, up and right positive
+    int32_t leftX = 0, leftY = 0, cX = 0, cY = 0; // in the units of the StickList, up and right positive
     uint8_t leftTrigger = 0, rightTrigger = 0;
 };
 
@@ -113,7 +134,7 @@ uint64_t activeFunctions(const GlyphProfile& profile, uint64_t pressed);
 class ProfileResolver
 {
 public:
-    Output resolve(const GlyphProfile& profile, uint64_t pressed);
+    Output resolve(const GlyphProfile& profile, uint64_t pressed, StickList list = StickList::GameCube);
     void reset() { *this = ProfileResolver(); }
 
 private:
@@ -169,6 +190,17 @@ inline bool usesOfficialSticks(const GlyphProfile& profile)
 {
     return profile.game == static_cast<uint8_t>(Game::Rivals2) && profile.rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Official);
 }
+
+// Tournament and Official are made of GameCube values, and send the same ones everywhere
+inline bool usesUsbSticks(const GlyphProfile& profile, InputMode mode)
+{
+    return mode != INPUT_MODE_GAMECUBE && !profile.tournament && !usesOfficialSticks(profile);
+}
+
+// Makes the USB values of a Profile that has none from its GameCube values. Full directions and the C-stick go
+// all the way and Ultimate gets its own, both only where the player has not changed the GameCube value. The
+// rest keeps its part of 127.
+void convertToUsb(GlyphProfile& profile);
 
 // Only Melee has a Ruleset
 inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == static_cast<uint8_t>(Game::Melee); }

@@ -1,6 +1,7 @@
 #include "glyph/profiles.h"
 
 #include "gamepad/GamepadState.h"
+#include "glyph/stick_output.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -15,6 +16,9 @@ constexpr uint8_t kMaxStickValue = 127;
 constexpr uint8_t kDigitalTriggerValue = 140; // sent with a full L or R press
 
 using F = Function;
+using Point = PointOf<uint8_t>;
+using UsbPoint = PointOf<uint16_t>;
+using UsbModifierValues = ModifierValuesOf<uint16_t>;
 
 struct Binding { Button button; Function function; };
 
@@ -169,6 +173,39 @@ constexpr StickValues kUltimateSticks = {
     .modXDiagonalShieldB = {},
 };
 
+// Ultimate reads a Switch Pro Controller differently from a GameCube one. These read as the same in-game numbers
+// as the values above. Each is the middle of the steps, of the controller's 1,700, that read as that number.
+constexpr uint16_t pro(uint32_t step) { return (step * FullTilt + 850) / 1700; }
+constexpr UsbPoint pro(uint32_t x, uint32_t y) { return {pro(x), pro(y)}; }
+constexpr UsbStickValues kUltimateUsbSticks = {
+    .up = FullTilt, .down = FullTilt, .left = FullTilt, .right = FullTilt,
+    // A GameCube stick reads as less on a full diagonal, and this one does not
+    .diagonalUp = pro(1236, 1236), .diagonalDown = pro(1236, 1236), .diagonalShieldDown = {},
+    .modX = {
+        .side = pro(1187), .sideA = pro(715), .sideB = 0, .sideShield = pro(1139),
+        .vertical = pro(945), .verticalA = 0, .verticalShield = pro(1139),
+        .diagonal = {pro(1187, 690), pro(1187, 497), pro(1187, 581), pro(1187, 799), pro(1187, 908)},
+        .diagonalB = {pro(1502, 896), pro(1700, 690), pro(1550, 787), pro(1441, 981), pro(1369, 1090)},
+        .diagonalA = pro(715, 436),
+        .diagonalShield = pro(1139, 545),
+        .diagonalShieldDown = {},
+    },
+    .modY = {
+        .side = pro(860), .sideA = pro(715), .sideB = 0, .sideShield = 0,
+        .vertical = pro(1187), .verticalA = pro(715), .verticalShield = 0,
+        .diagonal = {pro(690, 1187), pro(497, 1187), pro(581, 1187), pro(1078, 1187), pro(908, 1187)},
+        .diagonalB = {pro(896, 1502), pro(690, 1700), pro(787, 1550), pro(981, 1441), pro(1090, 1369)},
+        .diagonalA = pro(654, 775),
+        .diagonalShield = pro(739, 1575),
+        .diagonalShieldDown = pro(799, 1550),
+    },
+    .cStick = FullTilt,
+    .cStickDiagonal = pro(813, 1523),
+    .cStickModX = pro(1700, 676),
+    .lightShield = 0, .midShield = 0,
+    .modXDiagonalShieldB = {},
+};
+
 // HayBox
 constexpr StickValues kRivalsSticks = {
     .up = 100, .down = 100, .left = 100, .right = 100,
@@ -301,20 +338,20 @@ constexpr BuiltIn kBuiltIns[] = {
 };
 static_assert(sizeof(kBuiltIns) / sizeof(kBuiltIns[0]) == BuiltInProfileCount);
 
-bool isSet(Point point) { return point.x != 0 || point.y != 0; }
+bool isSet(UsbPoint point) { return point.x != 0 || point.y != 0; }
 
-uint8_t firstSet(std::initializer_list<uint8_t> values)
+uint16_t firstSet(std::initializer_list<uint16_t> values)
 {
-    for (const uint8_t value : values) {
+    for (const uint16_t value : values) {
         if (value != 0)
             return value;
     }
     return 0;
 }
 
-Point firstSet(std::initializer_list<Point> points)
+UsbPoint firstSet(std::initializer_list<UsbPoint> points)
 {
-    for (const Point point : points) {
+    for (const UsbPoint point : points) {
         if (isSet(point))
             return point;
     }
@@ -324,30 +361,43 @@ Point firstSet(std::initializer_list<Point> points)
 // The buttons that change stick values while held
 struct Held { bool a, b, shield; };
 
-Point modifiedDiagonal(const ModifierValues& values, Point shieldB, Point z, Game game, Held held, int8_t x, int8_t y, CDirection c)
+UsbPoint modifiedDiagonal(const UsbModifierValues& values, UsbPoint shieldB, UsbPoint z, Game game, Held held, int8_t x, int8_t y, CDirection c)
 {
-    Point shield = {};
+    UsbPoint shield = {};
     if (held.shield) {
         // HayBox checks left instead of down in Ultimate
         const bool useDown = game == Game::Ultimate ? x < 0 : y < 0;
-        shield = firstSet({useDown ? values.diagonalShieldDown : Point{}, values.diagonalShield});
+        shield = firstSet({useDown ? values.diagonalShieldDown : UsbPoint{}, values.diagonalShield});
         if (held.b && values.sideB != 0 && isSet(shield))
             shield.x = values.sideB;
         if (held.b && isSet(shieldB))
             shield = shieldB;
     }
-    const Point withC = c != CNone ? values.diagonal[c] : Point{};
+    const UsbPoint withC = c != CNone ? values.diagonal[c] : UsbPoint{};
     // In Brawl and Project M the C buttons also override the airdodge angle
     return firstSet({
-        game == Game::ProjectM ? withC : Point{},
+        game == Game::ProjectM ? withC : UsbPoint{},
         shield,
-        held.a ? values.diagonalA : Point{},
+        held.a ? values.diagonalA : UsbPoint{},
         z,
-        held.b && c != CNone ? values.diagonalB[c] : Point{},
+        held.b && c != CNone ? values.diagonalB[c] : UsbPoint{},
         withC,
-        held.b ? values.diagonalB[CNone] : Point{},
+        held.b ? values.diagonalB[CNone] : UsbPoint{},
         values.diagonal[CNone],
     });
+}
+
+// Where a value in StickValues is the x of a point. The one after it is its y.
+bool startsPoint(size_t index)
+{
+    if (index >= offsetof(StickValues, modX) && index < offsetof(StickValues, cStick)) {
+        const size_t inModifier = (index - offsetof(StickValues, modX)) % sizeof(ModifierValues);
+        constexpr size_t points = offsetof(ModifierValues, diagonal);
+        return inModifier >= points && (inModifier - points) % 2 == 0;
+    }
+    return index == offsetof(StickValues, diagonalUp) || index == offsetof(StickValues, diagonalDown) ||
+        index == offsetof(StickValues, diagonalShieldDown) || index == offsetof(StickValues, cStickDiagonal) ||
+        index == offsetof(StickValues, cStickModX) || index == offsetof(StickValues, modXDiagonalShieldB);
 }
 
 uint8_t colorIndex(const GlyphProfile& profile, uint8_t button)
@@ -428,6 +478,8 @@ void repairProfile(GlyphProfile& profile)
     }
     for (uint8_t& value : profile.sticks.bytes)
         value = std::min(value, kMaxStickValue);
+    if (!profile.has_usbSticks || profile.usbSticks.size != sizeof(profile.usbSticks.bytes))
+        convertToUsb(profile); // saved before there were USB values
 }
 
 } // namespace
@@ -484,6 +536,7 @@ GlyphProfile builtInProfile(uint8_t index)
 
     profile.has_sticks = true;
     copyBytes(profile.sticks, &source.sticks);
+    convertToUsb(profile);
 
     profile.has_palette = profile.has_buttonColors = true;
     profile.palette.size = sizeof(profile.palette.bytes);
@@ -494,6 +547,26 @@ GlyphProfile builtInProfile(uint8_t index)
     }
 
     return profile;
+}
+
+void convertToUsb(GlyphProfile& profile)
+{
+    const uint8_t* own = profile.sticks.bytes;
+    const uint8_t* came = reinterpret_cast<const uint8_t*>(&kBuiltIns[firstBuiltIn(profile.game)].sticks);
+    uint16_t ultimate[sizeof(StickValues)], usb[sizeof(StickValues)];
+    memcpy(ultimate, &kUltimateUsbSticks, sizeof(ultimate));
+    for (size_t i = 0, count; i < sizeof(StickValues); i += count) {
+        count = startsPoint(i) ? 2 : 1;
+        const bool unchanged = memcmp(own + i, came + i, count) == 0;
+        const bool full = i < offsetof(StickValues, diagonalUp) || i == offsetof(StickValues, cStick);
+        for (size_t k = i; k < i + count; k++) {
+            usb[k] = isShield(k) ? 0 :
+                unchanged && profile.game == static_cast<uint8_t>(Game::Ultimate) ? ultimate[k] :
+                unchanged && full ? FullTilt : tiltOf(own[k]);
+        }
+    }
+    copyBytes(profile.usbSticks, usb);
+    profile.has_usbSticks = true;
 }
 
 uint32_t paletteColor(const GlyphProfile& profile, uint8_t index)
@@ -637,22 +710,28 @@ uint64_t activeFunctions(const GlyphProfile& profile, uint64_t pressed)
     return active;
 }
 
-Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
+Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed, StickList list)
 {
-    StickValues sticks;
-    memcpy(&sticks, profile.sticks.bytes, sizeof(sticks));
     const Game game = static_cast<Game>(profile.game);
-    if (game == Game::Melee && profile.wavedash == static_cast<uint8_t>(Wavedash::Wider)) {
-        sticks.modX.diagonalShield = kWiderShield;
-        sticks.modXDiagonalShieldB = kWiderShieldB;
-    }
     const bool official = usesOfficialSticks(profile);
-    if (official) {
-        const uint8_t lightShield = sticks.lightShield, midShield = sticks.midShield;
-        sticks = kOfficialRivals2Sticks;
-        sticks.lightShield = lightShield;
-        sticks.midShield = midShield;
+    const bool usb = list == StickList::Usb && !official;
+    // Both lists in one form, so that the buttons below work the same with either
+    UsbStickValues sticks;
+    if (usb) {
+        memcpy(&sticks, profile.usbSticks.bytes, sizeof(sticks));
+    } else {
+        const uint8_t* values = official ? reinterpret_cast<const uint8_t*>(&kOfficialRivals2Sticks) : profile.sticks.bytes;
+        std::copy(values, values + sizeof(StickValues), reinterpret_cast<uint16_t*>(&sticks));
     }
+    if (game == Game::Melee && profile.wavedash == static_cast<uint8_t>(Wavedash::Wider)) {
+        const auto set = [usb](UsbPoint& point, Point wider) {
+            point = usb ? UsbPoint{tiltOf(wider.x), tiltOf(wider.y)} : UsbPoint{wider.x, wider.y};
+        };
+        set(sticks.modX.diagonalShield, kWiderShield);
+        set(sticks.modXDiagonalShieldB, kWiderShieldB);
+    }
+    const uint8_t lightShield = profile.sticks.bytes[offsetof(StickValues, lightShield)];
+    const uint8_t midShield = profile.sticks.bytes[offsetof(StickValues, midShield)];
 
     const uint64_t active = activeFunctions(profile, pressed);
     const auto on = [active](Function function) { return (active >> static_cast<uint8_t>(function) & 1) != 0; };
@@ -694,24 +773,24 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
         : game == Game::ProjectM ? (cX < 0 ? CLeft : cY < 0 ? CDown : cY > 0 ? CUp : CNone)
         : cY > 0 ? CUp : cX < 0 ? CLeft : cY < 0 ? CDown : CNone;
     const bool diagonal = x != 0 && y != 0;
-    Point left = {x > 0 ? sticks.right : sticks.left, y > 0 ? sticks.up : sticks.down};
+    UsbPoint left = {x > 0 ? sticks.right : sticks.left, y > 0 ? sticks.up : sticks.down};
     if (modX || modY) {
-        const ModifierValues& values = modY ? sticks.modY : sticks.modX;
+        const UsbModifierValues& values = modY ? sticks.modY : sticks.modX;
         const bool bothHeld = on(F::LeftStickLeft) && on(F::LeftStickRight);
         if (diagonal) {
             const Point z = !official || !on(F::R1) ? Point{} : modY ? kOfficialModYZ : kOfficialModXZ;
-            left = firstSet({modifiedDiagonal(values, modY ? Point{} : sticks.modXDiagonalShieldB, z, game, held, x, y, c), left});
+            left = firstSet({modifiedDiagonal(values, modY ? UsbPoint{} : sticks.modXDiagonalShieldB, {z.x, z.y}, game, held, x, y, c), left});
         } else {
             // Left and right together ignore the modifier in Project M, for the longest ledgedash
             const bool ledgedash = bothHeld && y == 0 && game == Game::ProjectM && !on(F::L2) && !on(F::LightShield);
             if (!ledgedash)
-                left.x = firstSet({held.a ? values.sideA : uint8_t{0}, held.shield ? values.sideShield : uint8_t{0},
-                    held.b ? values.sideB : uint8_t{0}, values.side, left.x});
-            left.y = firstSet({held.a ? values.verticalA : uint8_t{0}, held.shield ? values.verticalShield : uint8_t{0},
+                left.x = firstSet({held.a ? values.sideA : uint16_t{0}, held.shield ? values.sideShield : uint16_t{0},
+                    held.b ? values.sideB : uint16_t{0}, values.side, left.x});
+            left.y = firstSet({held.a ? values.verticalA : uint16_t{0}, held.shield ? values.verticalShield : uint16_t{0},
                 values.vertical, left.y});
         }
     } else if (diagonal) {
-        left = firstSet({(y < 0 || official) && held.shield ? sticks.diagonalShieldDown : Point{},
+        left = firstSet({(y < 0 || official) && held.shield ? sticks.diagonalShieldDown : UsbPoint{},
             y < 0 ? sticks.diagonalDown : sticks.diagonalUp, left});
     }
     output.leftX = x * left.x;
@@ -734,8 +813,8 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed)
     }
 
     // Triggers
-    if (on(F::LightShield)) output.rightTrigger = sticks.lightShield;
-    if (on(F::MidShield)) output.rightTrigger = std::max(output.rightTrigger, sticks.midShield);
+    if (on(F::LightShield)) output.rightTrigger = lightShield;
+    if (on(F::MidShield)) output.rightTrigger = std::max(output.rightTrigger, midShield);
     if (on(F::L2)) output.leftTrigger = kDigitalTriggerValue;
     if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
 

@@ -77,10 +77,11 @@ class GlyphMenuScreen : public GPScreen {
         void addPage(const char* label, Page opens);
         void addSwitch(const char* label, bool on, Page opens, uint8_t id = 0, uint8_t icon = 0);
         void addChoice(const char* label, bool chosen, uint8_t id);
-        int numberValue(uint8_t which);
+        bool isUsbNumber(uint8_t which);
+        int numberValue(uint8_t which); // as saved
         std::string number(uint8_t which); // as shown
         void changeNumber(uint8_t which, int value);
-        glyph::Point numberPoint(uint8_t which);
+        void drawNumberPoint(int x, int y, int radius, uint8_t which);
         uint32_t paintColor(); // the one the Colors page is on
         void nextColor(int step);
         void paint(uint64_t buttons);
@@ -100,7 +101,7 @@ class GlyphMenuScreen : public GPScreen {
         void text(int x, int y, const std::string& text, bool dark = false, uint8_t scale = 1);
         void textAround(int x, int y, const std::string& text, uint8_t scale = 1); // x is the middle
         void drawSwitch(int x, int y, bool on, bool dark = false);
-        void drawStick(int x, int y, int radius, glyph::Point point);
+        void drawStick(int x, int y, int radius, int stickX, int stickY, int edge);
         void drawKeys(const uint8_t* first, const uint8_t* second, const uint8_t* third, const uint8_t* fourth,
             const char* word);
         void drawTitle();
@@ -119,6 +120,8 @@ class GlyphMenuScreen : public GPScreen {
         uint32_t previousColors[glyph::ButtonCount] = {}; // for pressing a button again
         uint64_t previousPresses = 0;
         uint32_t lastActionMs = 0;
+        GpioAction lastAction = GpioAction::NONE;
+        int repeats = 0; // of a held key
         bool leaving = false;
 };
 

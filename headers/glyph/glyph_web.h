@@ -14,6 +14,10 @@ namespace glyph
 std::string optionsToJson(const GlyphOptions& options);
 std::string builtInsToJson();
 
+// The stick ranges of the consoles on USB. For each stick left, right, up and
+// down: the steps that 100% is made of, and where full tilt goes.
+std::string consolesToJson();
+
 // Takes over all settings, or none if anything is wrong with them. The reply
 // names the first wrong field and its Profile, or the Tournament rule it
 // breaks: ruleGame, ruleButtons, ruleSocd, ruleSticks or ruleShields.

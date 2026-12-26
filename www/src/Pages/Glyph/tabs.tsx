@@ -12,6 +12,7 @@ import {
 	BUTTONS,
 	FUNCTION_GROUPS,
 	FUNCTION_SIGNS,
+	GAMECUBE_FULL,
 	GlyphProfile,
 	GlyphSettings,
 	MAX_PROFILES,
@@ -27,14 +28,20 @@ import {
 	RIVALS2,
 	SOCD_MODES,
 	STICK,
+	StickConsole,
+	USB_FULL,
 	WIDER,
 	colorOf,
 	defaultsFor,
 	paletteHex,
+	percentOf,
 	playsWithoutStick,
 	setColorOf,
 	sharedOutputs,
+	sidesOf,
 	socdModeFits,
+	stepsOn,
+	tiltOf,
 	FN,
 	TURBO,
 	onConsoles,
@@ -42,6 +49,7 @@ import {
 import GlyphPicture from './GlyphPicture';
 import NumberBox from './NumberBox';
 import StickPlot, { PlotPoint } from './StickPlot';
+import { useRememberedTab } from '../../Hooks/useRememberedTab';
 import useText from './useText';
 
 export type TabProps = {
@@ -403,28 +411,128 @@ const Values = ({
 	</Table>
 );
 
+const SIDES = ['left', 'right', 'up', 'down'];
+
+// What each console gets for one USB value
+const Sent = ({
+	offset,
+	label,
+	tilt,
+	consoles,
+}: {
+	offset: number;
+	label: string;
+	tilt: number;
+	consoles: StickConsole[];
+}) => {
+	const t = useText();
+	const sides = sidesOf(offset).toSorted();
+	return (
+		<div className="glyph-sent mt-3">
+			<strong>
+				{tilt
+					? t('sent-title', { label, percent: percentOf(tilt, 2) })
+					: t('sent-empty', { label })}
+			</strong>
+			{tilt > 0 && (
+				<Values
+					head={[t('console'), ...sides.map((side) => t(SIDES[side]))]}
+					rows={consoles.map((console) => [
+						console.name,
+						...sides.map((side) => {
+							const sent = stepsOn(console, offset, side, tilt);
+							return sent
+								? t('steps-of', {
+										steps: sent.steps.toLocaleString('en'),
+										size: sent.size.toLocaleString('en'),
+									})
+								: t('no-right-stick');
+						}),
+					])}
+				/>
+			)}
+			<div className="form-text">{t('sent-help')}</div>
+		</div>
+	);
+};
+
 export const SticksTab = ({ profile, edit }: TabProps) => {
 	const t = useText();
+	const consoles = useGlyphStore(({ consoles }) => consoles);
 	const [page, setPage] = useState(1);
+	const [list, setList] = useRememberedTab('glyph-sticks', 'gamecube');
+	const [consoleName, setConsoleName] = useRememberedTab(
+		'glyph-console',
+		consoles[0].name,
+	);
+	const [chosen, setChosen] = useState<{ offset: number; label: string }>();
 	const wider = profile.game === MELEE && profile.wavedash === 1;
 	const official = profile.game === RIVALS2 && profile.rivals2Sticks === 1;
-	const own = useValuesInUse(profile).sticks;
+	// Tournament and Official send the same GameCube values everywhere
+	const everywhere = official || profile.tournament;
+	const usb = !everywhere && list === 'usb';
+	const console =
+		consoles.find(({ name }) => name === consoleName) ?? consoles[0];
+	const inUse = useValuesInUse(profile);
+	const own = usb ? inUse.usbSticks : inUse.sticks;
 	const values = official
 		? OFFICIAL
-		: own.map((value, offset) => (wider ? (WIDER[offset] ?? value) : value));
+		: own.map((value, offset) =>
+				wider && offset in WIDER
+					? usb
+						? tiltOf(WIDER[offset])
+						: WIDER[offset]
+					: value,
+			);
+	const full = usb ? USB_FULL : GAMECUBE_FULL;
 
-	const box = (offset: number, label: string) => (
-		<NumberBox
-			key={offset}
-			label={label}
-			value={values[offset]}
-			required={REQUIRED.includes(offset)}
-			disabled={official || (wider && offset in WIDER)}
-			onCommit={(value) =>
-				edit((profile) => (profile.sticks[offset] = value), t('offer-sticks'))
-			}
-		/>
-	);
+	const box = (offset: number, label: string) => {
+		const shared = {
+			label,
+			required: REQUIRED.includes(offset),
+			disabled: official || (wider && offset in WIDER),
+		};
+		if (!usb)
+			return (
+				<NumberBox
+					key={offset}
+					{...shared}
+					value={values[offset]}
+					onCommit={(value) =>
+						edit(
+							(profile) => (profile.sticks[offset] = value),
+							t('offer-sticks'),
+						)
+					}
+				/>
+			);
+		const tilt = values[offset];
+		const [side] = sidesOf(offset);
+		const sent = stepsOn(console, offset, side, tilt);
+		return (
+			<div key={`${console.name} ${offset}`}>
+				{sent ? (
+					<NumberBox
+						{...shared}
+						value={Math.min(sent.steps, sent.size)}
+						max={sent.size}
+						onFocus={() => setChosen({ offset, label })}
+						onCommit={(steps) =>
+							edit(
+								(profile) =>
+									(profile.usbSticks[offset] = Math.round(
+										(steps * USB_FULL) / sent.size,
+									)),
+							)
+						}
+					/>
+				) : (
+					<span className="text-secondary">{t('no-right-stick')}</span>
+				)}
+				<div className="glyph-percent">{tilt ? percentOf(tilt) : '\u00a0'}</div>
+			</div>
+		);
+	};
 	const pair = (offset: number, label: string) => (
 		<div className="d-flex gap-1">
 			{box(offset, `${label}: ${t('x')}`)}
@@ -475,6 +583,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 			</Col>
 			<Col md={6}>
 				<StickPlot
+					full={full}
 					whole
 					points={[
 						{ x: 0, y: values[STICK.up], kind: 'side' },
@@ -554,6 +663,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						})}
 					/>
 					<StickPlot
+						full={full}
 						points={[
 							{ x: values[at('side')], y: 0, kind: 'side' },
 							{ x: 0, y: values[at('vertical')], kind: 'side' },
@@ -589,6 +699,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 				</Col>
 				<Col md={6}>
 					<StickPlot
+						full={full}
 						whole
 						points={bothSides([
 							...sides,
@@ -653,15 +764,53 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 						<div className="form-text">{t('rivals2-sticks-help')}</div>
 					</div>
 				)}
+				{everywhere ? (
+					<p>{t('sticks-everywhere')}</p>
+				) : (
+					<Nav
+						variant="tabs"
+						className="mb-3"
+						activeKey={list}
+						onSelect={(key) => {
+							setList(key);
+							setChosen(undefined);
+						}}
+					>
+						{['gamecube', 'usb'].map((key) => (
+							<Nav.Item key={key}>
+								<Nav.Link as="button" eventKey={key}>
+									{t(`sticks-${key}`)}
+								</Nav.Link>
+							</Nav.Item>
+						))}
+					</Nav>
+				)}
 				<p className="mb-2">
-					{t('sticks-intro')} {official && t('official-help')}{' '}
-					{wider && t('wider-help')}
+					{t(usb ? 'sticks-usb-intro' : 'sticks-intro')}{' '}
+					{official && t('official-help')} {wider && t('wider-help')}
 				</p>
+				{usb && (
+					<div className="mb-3 col-sm-6">
+						<FormSelect
+							label={t('steps-label')}
+							aria-label={t('steps-label')}
+							value={console.name}
+							onChange={(e) => setConsoleName(e.target.value)}
+						>
+							{consoles.map(({ name }) => (
+								<option key={name}>{name}</option>
+							))}
+						</FormSelect>
+					</div>
+				)}
 				<Nav
 					variant="pills"
 					className="mb-3"
 					activeKey={page}
-					onSelect={(key) => setPage(Number(key))}
+					onSelect={(key) => {
+						setPage(Number(key));
+						setChosen(undefined);
+					}}
 				>
 					{[0, 1, 2, 3].map((i) => (
 						<Nav.Item key={i}>
@@ -675,6 +824,14 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 				{page === 1 && withModifier(STICK.modX)}
 				{page === 2 && withModifier(STICK.modY)}
 				{page === 3 && forCStick()}
+				{usb && chosen && (
+					<Sent
+						offset={chosen.offset}
+						label={`${t(`stick-pages.${page}`)}, ${chosen.label}`}
+						tilt={values[chosen.offset]}
+						consoles={consoles}
+					/>
+				)}
 			</Section>
 		</>
 	);

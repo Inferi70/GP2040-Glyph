@@ -16,7 +16,8 @@ export type GlyphProfile = {
 	rivals2Sticks: number;
 	buttons: number[]; // a function for each button
 	socd: number[];
-	sticks: number[];
+	sticks: number[]; // for the GameCube, 0 to 127
+	usbSticks: number[]; // the same list for USB, 0 to 65535, which is full tilt
 	palette: number[]; // red, green and blue of 16 colors
 	buttonColors: number[]; // two buttons to a byte, the first in the low half
 };
@@ -188,6 +189,65 @@ export const REQUIRED = [
 	STICK.lightShield,
 	STICK.midShield,
 ];
+
+// The largest value of each list
+export const GAMECUBE_FULL = 127;
+export const USB_FULL = 65535;
+// The part of full tilt that a GameCube value is: tiltOf() in the firmware
+export const tiltOf = (value: number) =>
+	Math.floor((value * USB_FULL + 63) / GAMECUBE_FULL);
+
+// From /api/getGlyphConsoles. For each stick left, right, up and down: the
+// steps that 100% is made of, and where full tilt goes. A single Joy-Con has no
+// right stick.
+type Sides = [number, number][];
+export type StickConsole = { name: string; left: Sides; right: Sides };
+export const [LEFT, RIGHT, UP, DOWN] = [0, 1, 2, 3];
+
+export const isCStick = (offset: number) =>
+	offset >= STICK.cStick && offset < STICK.lightShield;
+
+// The sides that a value is for. The first one is the one that its box counts on.
+export const sidesOf = (offset: number): number[] => {
+	if (offset < STICK.diagonalUp) return [[UP, DOWN, LEFT, RIGHT][offset]];
+	const isY = (start: number) => offset === start + 1;
+	if (isY(STICK.diagonalUp)) return [UP];
+	if (isY(STICK.diagonalDown) || isY(STICK.diagonalShieldDown)) return [DOWN];
+	const inModifier = (offset - STICK.modX) % (STICK.modY - STICK.modX);
+	const vertical =
+		offset < STICK.modX || offset >= STICK.cStick
+			? [
+					STICK.cStickDiagonal,
+					STICK.cStickModX,
+					STICK.modXDiagonalShieldB,
+				].some(isY)
+			: inModifier < MOD.diagonal
+				? inModifier >= MOD.vertical
+				: (inModifier - MOD.diagonal) % 2 === 1;
+	return vertical ? [UP, DOWN] : [RIGHT, LEFT];
+};
+
+const rangeOf = (console: StickConsole, offset: number, side: number) =>
+	(isCStick(offset) ? console.right : console.left)[side];
+
+// What a console gets, or undefined if it does not have that stick
+export const stepsOn = (
+	console: StickConsole,
+	offset: number,
+	side: number,
+	tilt: number,
+) => {
+	const range = rangeOf(console, offset, side);
+	if (!range) return undefined;
+	const [size, end] = range;
+	return {
+		steps: tilt === USB_FULL ? end : Math.round((tilt * size) / USB_FULL),
+		size,
+	};
+};
+
+export const percentOf = (tilt: number, digits = 1) =>
+	`${tilt === USB_FULL ? 100 : ((tilt / USB_FULL) * 100).toFixed(digits)}%`;
 
 // The points that the Wider wavedash replaces in every Melee Profile
 export const WIDER: Record<number, number> = {

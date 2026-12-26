@@ -92,7 +92,7 @@ static void testRoundTrip()
 
     const std::string json = optionsToJson(options);
     printf("20 Profiles: %d bytes of JSON\n", (int)json.size());
-    CHECK(json.size() < 15000); // the web server takes 16 KB
+    CHECK(json.size() < 16384); // what the web server takes
     GlyphOptions restored = fresh();
     CHECK(send(restored, json) == "{\"success\":true}");
     CHECK(same(options, restored));
@@ -121,6 +121,14 @@ static void testMissing()
     // A Rivals 2 Profile without it gets Ours, whatever its Wavedash
     CHECK(send(options, "{\"profiles\":[{\"game\":4,\"wavedash\":1}]}") == "{\"success\":true}");
     CHECK(options.profiles[0].wavedash == 1 && options.profiles[0].rivals2Sticks == 0);
+
+    // An older backup has no USB values: they come from its own GameCube values, not from the built-in Profile
+    GlyphProfile brawl = builtInProfile(1);
+    brawl.sticks.bytes[offsetof(StickValues, modX)] = 71;
+    CHECK(send(options, "{\"profiles\":[{\"game\":1," + bytes("sticks", brawl.sticks, {}) + "}]}") == "{\"success\":true}");
+    UsbStickValues usb;
+    memcpy(&usb, options.profiles[0].usbSticks.bytes, sizeof(usb));
+    CHECK(usb.modX.side == (71 * 65535 + 63) / 127 && usb.up == 65535 && usb.modY.side == (35 * 65535 + 63) / 127);
 
     // An older backup has no D-pad buttons for Smash64. A newer one without them means it.
     const auto dpadLeft = [&](const char* version) {
@@ -207,6 +215,11 @@ static void testWrongValues()
     CHECK(wrong(game + bytes("sticks", brawl.sticks, {{up, 127}, {side, 0}, {light, 1}})) == "");
     CHECK(wrong(game + bytes("sticks", brawl.sticks, {{side, 128}})) == "sticks");
     CHECK(wrong(game + bytes("sticks", brawl.sticks, {{up, 0}})) == "sticks" && wrong(game + bytes("sticks", brawl.sticks, {{light, 0}})) == "sticks");
+    // USB values are 16 bits, low byte first. Any is right but 0 for one that is always needed; the places of the shields are not used.
+    const int usbUp = 2 * up, usbSide = 2 * side, usbLight = 2 * light;
+    CHECK(wrong(game + bytes("usbSticks", brawl.usbSticks, {{usbSide, 0}, {usbSide + 1, 0}, {usbLight, 0}, {usbUp, 1}, {usbUp + 1, 0}})) == "");
+    CHECK(wrong(game + bytes("usbSticks", brawl.usbSticks, {{usbUp, 0}, {usbUp + 1, 0}})) == "usbSticks");
+    CHECK(wrong("\"usbSticks\":\"AAAA\"") == "usbSticks" && wrong("\"usbSticks\":null") == "usbSticks");
     // The first color stays black
     CHECK(wrong(bytes("palette", brawl.palette, {{3, 255}, {47, 255}})) == "" && wrong(bytes("palette", brawl.palette, {{2, 1}})) == "palette");
     CHECK(wrong("\"buttonColors\":\"AAAA\"") == "buttonColors");
@@ -227,7 +240,9 @@ static void testTournament()
     const auto sticks = bytes("sticks", melee.sticks, {{offsetof(StickValues, modX), 60}});
     const auto shields = bytes("sticks", melee.sticks, {{offsetof(StickValues, midShield), 95}});
     CHECK(wrong(socd) == "ruleSocd" && wrong(sticks) == "ruleSticks" && wrong(shields) == "ruleShields");
-    for (const auto& values : {socd, sticks, shields})
+    const auto usb = bytes("usbSticks", melee.usbSticks, {{0, 0}});
+    CHECK(wrong(usb) == "ruleSticks");
+    for (const auto& values : {socd, sticks, shields, usb})
         CHECK(wrong(values + off) == "" && wrong(values + kept) == "");
     CHECK(wrong("\"wavedash\":1") == "");
 
@@ -239,6 +254,19 @@ static void testTournament()
     CHECK(send(restored, json) == "{\"success\":true}" && same(options, restored));
 }
 
+static void testConsoles()
+{
+    // For each stick left, right, up and down: the steps that 100% is made of, and where full tilt goes
+    const std::string json = consolesToJson();
+    printf("%s\n", json.c_str());
+    CHECK(json.find("{\"name\":\"Switch\",\"left\":[[1700,1700],[1700,1700],[1700,1700],[1700,1700]],\"right\":[[1700,1700]") != std::string::npos);
+    CHECK(json.find("{\"name\":\"Switch 2\",\"left\":[[1582,1582],[1615,1615],[1521,1521],[1561,1561]],\"right\":[[1578,1578],[1525,1525],[1541,1541],[1605,1605]]}") != std::string::npos);
+    CHECK(json.find("\"left\":[[127,128],[127,127],[127,128],[127,127]]") != std::string::npos);
+    CHECK(json.find("\"left\":[[32767,32768],[32767,32767],[32767,32767],[32767,32768]]") != std::string::npos);
+    // A single Joy-Con 2 has one stick, held sideways
+    CHECK(json.find("\"left\":[[1188,1188],[1222,1222],[1190,1190],[1210,1210]],\"right\":[]") != std::string::npos);
+}
+
 int main()
 {
     testRoundTrip();
@@ -246,6 +274,7 @@ int main()
     testWrongFile();
     testWrongValues();
     testTournament();
+    testConsoles();
     printf("%d failures\n", failures);
     return failures != 0;
 }

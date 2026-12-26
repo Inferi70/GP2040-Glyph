@@ -31,6 +31,9 @@ export default (app) => {
 	app.get('/api/getGlyphBuiltIns', (req, res) =>
 		res.type('json').send(run()[1]),
 	);
+	app.get('/api/getGlyphConsoles', (req, res) =>
+		res.type('json').send(run()[3]),
+	);
 	app.post('/api/setGlyphOptions', (req, res) =>
 		res.type('json').send(run(JSON.stringify(req.body))[2]),
 	);

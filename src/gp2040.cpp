@@ -358,6 +358,8 @@ void __not_in_flash_func(GP2040::run)() {
 			usbFunctions.processInputs(gamepad);
 
 		// Process Input Driver
+		if (glyphInput)
+			glyphInput->centerSticks();
 		bool processed = inputDriver->process(gamepad);
 		if (inputSteps) {
 			gamepad->state.buttons = buttons;

@@ -3696,6 +3696,7 @@ std::string getBoardDefinition() {
 #if GLYPH_MATRIX_INPUT_ENABLED
 std::string getGlyphOptions() { return glyph::optionsToJson(Storage::getInstance().getConfig().glyphOptions); }
 std::string getGlyphBuiltIns() { return glyph::builtInsToJson(); }
+std::string getGlyphConsoles() { return glyph::consolesToJson(); }
 
 std::string setGlyphOptions()
 {
@@ -3781,6 +3782,7 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 #if GLYPH_MATRIX_INPUT_ENABLED
     { "/api/getGlyphOptions", getGlyphOptions },
     { "/api/getGlyphBuiltIns", getGlyphBuiltIns },
+    { "/api/getGlyphConsoles", getGlyphConsoles },
     { "/api/setGlyphOptions", setGlyphOptions },
 #endif
 #if !defined(NDEBUG)

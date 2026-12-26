@@ -288,6 +288,7 @@ src/glyph/matrix.cpp
 src/glyph/melee_ruleset.cpp
 src/glyph/menu_buttons.cpp
 src/glyph/profiles.cpp
+src/glyph/stick_output.cpp
 src/webconfig.cpp
 src/addons/absolute_analog.cpp
 src/addons/analog.cpp

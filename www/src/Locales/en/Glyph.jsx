@@ -43,6 +43,7 @@ export default {
 		socd: 'An opposite directions setting is wrong.',
 		sticks:
 			'A stick value is outside 0 to 127, or one that is always needed is 0.',
+		usbSticks: 'A USB stick value that is always needed is 0.',
 		palette: 'The colors are wrong. The first one must stay black.',
 		buttonColors: 'The colors of the buttons are wrong.',
 		ruleGame: 'Only Melee has Tournament rules.',
@@ -220,6 +221,19 @@ export default {
 		'ModX + diagonal + shield. Both are allowed with Tournament on.',
 	'sticks-intro':
 		'0 is the center, 127 the edge. An empty box uses the value for fewer buttons held.',
+	'sticks-gamecube': 'GameCube / Wii',
+	'sticks-usb': 'USB: every other console',
+	'sticks-everywhere':
+		'With Tournament or Official, a GameCube and every USB console get these same values.',
+	'sticks-usb-intro':
+		'Used when the Glyph is plugged into anything but a GameCube or Wii. The Glyph keeps each value as a percentage of a fully tilted stick, and every console gets that in its own steps. An empty box uses the value for fewer buttons held. Click a box, and what each console gets is below the tables.',
+	'steps-label': 'Type the steps of',
+	'sent-title': '{{label}}: {{percent}} of full tilt',
+	'sent-empty': '{{label}}: empty',
+	'sent-help':
+		'What the Glyph sends, counted from the center. A box counts the steps to the right or up, unless it is for one direction only.',
+	'steps-of': '{{steps}} of {{size}}',
+	'no-right-stick': 'No right stick',
 	'wider-help': 'The boxes you cannot change are set by the Wider wavedash.',
 	'rivals2-sticks-label': 'Stick Set',
 	'rivals2-sticks-options': ['Ours', 'Official'],

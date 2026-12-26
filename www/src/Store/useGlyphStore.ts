@@ -3,7 +3,12 @@ import isEqual from 'lodash/isEqual';
 
 import Http from '../Services/Http';
 import { baseUrl } from '../Services/WebApi';
-import { GlyphProfile, GlyphSettings, MELEE } from '../Pages/Glyph/data';
+import {
+	GlyphProfile,
+	GlyphSettings,
+	MELEE,
+	StickConsole,
+} from '../Pages/Glyph/data';
 
 const BYTE_FIELDS = [
 	'buttons',
@@ -16,7 +21,8 @@ const BYTE_FIELDS = [
 export type GlyphReply = { success: boolean; error?: string; profile?: number };
 
 type ByteField = (typeof BYTE_FIELDS)[number];
-type SentProfile = Omit<GlyphProfile, ByteField> & Record<ByteField, string>;
+type SentProfile = Omit<GlyphProfile, ByteField | 'usbSticks'> &
+	Record<ByteField | 'usbSticks', string>;
 
 const convert = <From, To>(
 	profile: Record<ByteField, From>,
@@ -30,16 +36,32 @@ const fromBase64 = (text: string) =>
 	Array.from(atob(text), (char) => char.charCodeAt(0));
 const toBase64 = (bytes: number[]) => btoa(String.fromCharCode(...bytes));
 
+// 16 bits each, the low byte first
+const toWords = (bytes: number[]) =>
+	Array.from(
+		{ length: bytes.length / 2 },
+		(_, i) => bytes[2 * i] | (bytes[2 * i + 1] << 8),
+	);
+const fromWords = (words: number[]) =>
+	words.flatMap((word) => [word & 255, word >> 8]);
+
 const readProfiles = (profiles: SentProfile[]): GlyphProfile[] =>
-	profiles.map((profile) => ({ ...profile, ...convert(profile, fromBase64) }));
+	profiles.map((profile) => ({
+		...profile,
+		...convert(profile, fromBase64),
+		usbSticks: toWords(fromBase64(profile.usbSticks)),
+	}));
 
 // Tournament does not use them, but they come back when it is turned off
 export const hasOwnValues = (
-	{ sticks, socd }: GlyphProfile,
+	{ sticks, usbSticks, socd }: GlyphProfile,
 	builtIns: GlyphProfile[],
 ) => {
 	const genesis = builtIns.find(({ game }) => game === MELEE);
-	return !isEqual([sticks, socd], [genesis?.sticks, genesis?.socd]);
+	return !isEqual(
+		[sticks, usbSticks, socd],
+		[genesis?.sticks, genesis?.usbSticks, genesis?.socd],
+	);
 };
 
 // As the Glyph sends and takes them, which is also how they are in a backup
@@ -51,6 +73,7 @@ export const setGlyphOptions = async (options: unknown): Promise<GlyphReply> =>
 type State = {
 	isGlyph?: boolean; // not known yet if undefined
 	builtIns: GlyphProfile[];
+	consoles: StickConsole[]; // on USB
 	saved?: GlyphSettings;
 	draft?: GlyphSettings; // stays while other pages are open
 };
@@ -65,6 +88,7 @@ type Actions = {
 
 const useGlyphStore = create<State & Actions>()((set, get) => ({
 	builtIns: [],
+	consoles: [],
 
 	detect: async () => {
 		try {
@@ -78,9 +102,11 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 	load: async () => {
 		const options = await getGlyphOptions();
 		const builtIns = await Http.get(`${baseUrl}/api/getGlyphBuiltIns`);
+		const consoles = await Http.get(`${baseUrl}/api/getGlyphConsoles`);
 		const saved = { ...options, profiles: readProfiles(options.profiles) };
 		set({
 			builtIns: readProfiles(builtIns.data.profiles),
+			consoles: consoles.data,
 			saved,
 			draft: saved,
 		});
@@ -103,6 +129,7 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 			profiles: draft.profiles.map((profile) => ({
 				...profile,
 				...convert(profile, toBase64),
+				usbSticks: toBase64(fromWords(profile.usbSticks)),
 				keepsOwnValues: profile.tournament && hasOwnValues(profile, builtIns),
 			})),
 		});

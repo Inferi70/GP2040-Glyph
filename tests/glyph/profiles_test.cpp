@@ -1,12 +1,15 @@
 #include "glyph/menu_buttons.h"
 #include "glyph/profiles.h"
+#include "glyph/stick_output.h"
 
 #include "gamepad/GamepadState.h"
 #include "pb_decode.h"
 #include "pb_encode.h"
 
 #include <initializer_list>
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <utility>
 
@@ -35,6 +38,25 @@ static uint64_t press(std::initializer_list<Button> buttons)
 static Output once(const GlyphProfile& profile, std::initializer_list<Button> buttons)
 {
     return ProfileResolver().resolve(profile, press(buttons));
+}
+
+static Output onceUsb(const GlyphProfile& profile, std::initializer_list<Button> buttons)
+{
+    return ProfileResolver().resolve(profile, press(buttons), StickList::Usb);
+}
+
+static StickValues gameCubeSticks(const GlyphProfile& profile)
+{
+    StickValues sticks;
+    memcpy(&sticks, profile.sticks.bytes, sizeof(sticks));
+    return sticks;
+}
+
+static UsbStickValues usbSticks(const GlyphProfile& profile)
+{
+    UsbStickValues sticks;
+    memcpy(&sticks, profile.usbSticks.bytes, sizeof(sticks));
+    return sticks;
 }
 
 static void setFunction(GlyphProfile& profile, Button button, Function function)
@@ -218,6 +240,146 @@ static void testSticks()
         CHECK(once(profile, {LT4}).buttons == GAMEPAD_MASK_R3);
     }
     CHECK(once(builtInProfile(BrawlIndex), {RF3}).buttons == GAMEPAD_MASK_R1);
+}
+
+// A Profile value as the part of full tilt it is on a PC now
+static int part(int value) { return (value * 65535 + 63) / 127; }
+
+static void testUsbSticks()
+{
+    // Full directions and the C-stick go all the way, whatever they are on a GameCube
+    for (uint8_t i = 0; i < BuiltInProfileCount; i++) {
+        const GlyphProfile profile = builtInProfile(i);
+        const UsbStickValues usb = usbSticks(profile);
+        CHECK(usb.up == 65535 && usb.down == 65535 && usb.left == 65535 && usb.right == 65535 && usb.cStick == 65535);
+        CHECK(usb.lightShield == 0 && usb.midShield == 0); // one list for all consoles
+    }
+    // The rest keeps the tilt it has on a PC
+    const GlyphProfile rivals = builtInProfile(RivalsIndex);
+    CHECK(left(onceUsb(rivals, {LF1}), 65535, 0) && left(onceUsb(rivals, {LF3, LF2}), -65535, -65535));
+    CHECK(onceUsb(rivals, {RT3}).cX == -65535 && onceUsb(rivals, {RT4}).cY == 65535);
+    CHECK(left(onceUsb(rivals, {LT1, LF1}), part(66), 0) && left(onceUsb(rivals, {LT2, LF3, RF4, RT4}), -part(45), part(63)));
+    CHECK(left(once(rivals, {LF1}), 100, 0) && left(once(rivals, {LT1, LF1}), 66, 0)); // the GameCube has its own
+    CHECK(onceUsb(rivals, {}).leftX == 0 && onceUsb(rivals, {RF5}).rightTrigger == 140);
+
+    // Wider replaces the same two angles
+    GlyphProfile melee = builtInProfile(MeleeIndex);
+    CHECK(left(onceUsb(melee, {LT1, LF1, LF2, RF5}), part(51), -part(30)));
+    melee.wavedash = static_cast<uint8_t>(Wavedash::Wider);
+    CHECK(left(onceUsb(melee, {LT1, LF1, LF2, RF5}), part(54), -part(25)) && left(onceUsb(melee, {LT1, LF1, LF2, RF5, RF1}), part(72), -part(34)));
+
+    // Real GameCube mode, Tournament and Official use the GameCube list
+    CHECK(!usesUsbSticks(melee, INPUT_MODE_XINPUT) && !usesUsbSticks(melee, INPUT_MODE_SWITCH2_PRO));
+    melee.tournament = false;
+    CHECK(usesUsbSticks(melee, INPUT_MODE_XINPUT) && usesUsbSticks(melee, INPUT_MODE_SWITCH2_PRO) && !usesUsbSticks(melee, INPUT_MODE_GAMECUBE));
+    GlyphProfile rivals2 = builtInProfile(Rivals2Index);
+    CHECK(usesUsbSticks(rivals2, INPUT_MODE_PS4) && !usesUsbSticks(rivals2, INPUT_MODE_GAMECUBE));
+    rivals2.rivals2Sticks = static_cast<uint8_t>(Rivals2Sticks::Official);
+    CHECK(!usesUsbSticks(rivals2, INPUT_MODE_PS4));
+
+    // A list of its own: changing one leaves the other
+    GlyphProfile custom = builtInProfile(BrawlIndex);
+    UsbStickValues own = usbSticks(custom);
+    own.modX.side = 12345;
+    memcpy(custom.usbSticks.bytes, &own, sizeof(own));
+    CHECK(left(onceUsb(custom, {LT1, LF3}), -12345, 0) && left(once(custom, {LT1, LF3}), -70, 0));
+}
+
+// What Ultimate reads, as measured in the game. Below 24 is 0, 120 is the most.
+static int readNumber(double value) { return value < 24 ? 0 : value > 120 ? 120 : static_cast<int>(value); }
+
+static void readGameCube(int x, int y, int& readX, int& readY)
+{
+    const auto scale = [](int value) { return value > 15 ? (value - 15) * 2.314 : 0; };
+    const double length = sqrt(scale(x) * scale(x) + scale(y) * scale(y)), pull = length > 129.6 ? 129.6 / length : 1;
+    readX = readNumber(scale(x) * pull);
+    readY = readNumber(scale(y) * pull);
+}
+
+static int readPro(StickAxis axis, int32_t tilt)
+{
+    const bool cStick = axis == StickAxis::RightX || axis == StickAxis::RightY;
+    const int step = abs((stickOutput(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO, axis, tilt) >> 4) - 2048);
+    return cStick ? readNumber(step / 1700.0 * 136.56 - 6.828) : readNumber(step / 1700.0 * 140.326 - 10.521);
+}
+
+// The built-in Ultimate reads the same over a Switch Pro Controller as over a GameCube one, with every combination of buttons
+static void testUltimate()
+{
+    const GlyphProfile ultimate = builtInProfile(UltimateIndex);
+    const std::initializer_list<Button> buttons = {LF1, LF2, LF3, RF4, LT1, LT2, RT1, RF1, RF5, RT2, RT3, RT4, RT5};
+    int wrong = 0;
+    for (uint32_t bits = 0; bits < 1u << buttons.size(); bits++) {
+        uint64_t pressed = 0;
+        for (size_t i = 0; i < buttons.size(); i++)
+            pressed |= bits >> i & 1 ? buttonMask(buttons.begin()[i]) : 0;
+        const Output gc = ProfileResolver().resolve(ultimate, pressed), usb = ProfileResolver().resolve(ultimate, pressed, StickList::Usb);
+        int x, y, cX, cY;
+        readGameCube(abs(gc.leftX), abs(gc.leftY), x, y);
+        readGameCube(abs(gc.cX), abs(gc.cY), cX, cY);
+        for (const int side : {1, -1}) {
+            wrong += readPro(StickAxis::LeftX, side * usb.leftX) != x || readPro(StickAxis::LeftY, side * usb.leftY) != y;
+            wrong += readPro(StickAxis::RightX, side * usb.cX) != cX || readPro(StickAxis::RightY, side * usb.cY) != cY;
+        }
+        wrong += gc.leftX * usb.leftX < 0 || gc.leftY * usb.leftY < 0 || gc.cX * usb.cX < 0 || gc.cY * usb.cY < 0;
+    }
+    if (wrong) {
+        printf("Ultimate: %d positions read differently\n", wrong);
+        failures++;
+    }
+    CHECK(onceUsb(ultimate, {LT2, LF1}).leftX == 33153 && onceUsb(ultimate, {LT2, LF3}).leftX == -33153); // reads 60
+    CHECK(readPro(StickAxis::LeftX, 33153) == 60 && readPro(StickAxis::LeftX, -33153) == 60);
+}
+
+// Settings from before the USB list: it is made from the Profile's own GameCube values
+static void testUsbConversion()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    options = GlyphOptions_init_zero;
+    initOptions(options);
+    const auto change = [](GlyphProfile& profile, void (*edit)(StickValues&)) {
+        StickValues sticks = gameCubeSticks(profile);
+        edit(sticks);
+        memcpy(profile.sticks.bytes, &sticks, sizeof(sticks));
+    };
+    change(options.profiles[BrawlIndex], [](StickValues& s) { s.up = 90; s.modX.side = 71; s.cStick = 101; });
+    change(options.profiles[UltimateIndex], [](StickValues& s) { s.right = 101; s.modY.side = 42; s.modX.diagonalA.y = 30; s.diagonalDown = {80, 80}; });
+    for (pb_size_t i = 0; i < options.profiles_count; i++)
+        options.profiles[i].has_usbSticks = false;
+    options.profiles[FgcIndex].has_usbSticks = true;
+    options.profiles[FgcIndex].usbSticks.size = 5; // damaged
+    initOptions(options);
+
+    for (const uint8_t same : {MeleeIndex, RivalsIndex, Rivals2Index, Smash64Index, FgcIndex}) {
+        const GlyphProfile fresh = builtInProfile(same);
+        CHECK(options.profiles[same].has_usbSticks && options.profiles[same].usbSticks.size == sizeof(UsbStickValues));
+        CHECK(memcmp(options.profiles[same].usbSticks.bytes, fresh.usbSticks.bytes, sizeof(fresh.usbSticks.bytes)) == 0);
+    }
+    const UsbStickValues brawl = usbSticks(options.profiles[BrawlIndex]);
+    CHECK(brawl.up == part(90) && brawl.down == 65535 && brawl.modX.side == part(71) && brawl.cStick == part(101) && brawl.modY.side == part(35));
+    CHECK(brawl.modX.sideA == 0); // not set stays not set
+
+    // Ultimate's own USB values, only where the player changed nothing. A point counts as one value.
+    const UsbStickValues ultimate = usbSticks(options.profiles[UltimateIndex]), builtIn = usbSticks(builtInProfile(UltimateIndex));
+    CHECK(ultimate.right == part(101) && ultimate.left == 65535 && ultimate.modY.side == part(42) && ultimate.modY.sideA == builtIn.modY.sideA);
+    CHECK(ultimate.modX.diagonalA.x == part(36) && ultimate.modX.diagonalA.y == part(30));
+    CHECK(ultimate.diagonalDown.x == part(80) && ultimate.diagonalUp.x == builtIn.diagonalUp.x && builtIn.diagonalUp.x != 0);
+
+    // Only once: a USB value the player set stays when the GameCube value changes
+    UsbStickValues own = brawl;
+    own.modX.side = 1;
+    memcpy(options.profiles[BrawlIndex].usbSticks.bytes, &own, sizeof(own));
+    change(options.profiles[BrawlIndex], [](StickValues& s) { s.modX.side = 72; });
+    initOptions(options);
+    CHECK(usbSticks(options.profiles[BrawlIndex]).modX.side == 1);
+}
+
+// The largest settings a Glyph can have. The firmware checks the same at build time.
+static void testRoom()
+{
+    CHECK(sizeof(StickValues) == 85 && sizeof(UsbStickValues) == 170);
+    CHECK(sizeof(GlyphOptions{}.profiles) / sizeof(GlyphProfile) == 20);
+    CHECK(Config_size - HETriggerOptions_size + 20 <= 32768);
 }
 
 static void testOldSettings()
@@ -504,6 +666,10 @@ int main()
     testRemaps();
     testOppositeDirections();
     testSticks();
+    testUsbSticks();
+    testUltimate();
+    testUsbConversion();
+    testRoom();
     testOldSettings();
     testSettings();
     testReset();

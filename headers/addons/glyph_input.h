@@ -4,6 +4,7 @@
 #include "BoardConfig.h"
 #include "glyph/melee_ruleset.h"
 #include "glyph/menu_buttons.h"
+#include "glyph/stick_output.h"
 #include "gpaddon.h"
 
 #ifndef GLYPH_MATRIX_INPUT_ENABLED
@@ -28,6 +29,7 @@ public:
     virtual std::string name() { return GlyphInputName; }
 
     void finish(); // GP2040 calls this after every add-on and hotkey
+    void centerSticks(); // and this just before the driver
 
     // Writing to flash stops everything for almost half a second, so on a
     // console saves wait until the menu closes
@@ -39,6 +41,7 @@ private:
     void findTriggerPins();
     void writeButtons(Gamepad* gamepad);
     void writeSticks(Gamepad* gamepad);
+    uint16_t usbAxis(glyph::StickAxis axis, int32_t tilt) const;
 
     glyph::Debouncer debouncer;
     glyph::MenuButtons menuButtons;
@@ -52,6 +55,7 @@ private:
     uint32_t activeProfile = 0;
     bool tournament = false;
     bool console = false;
+    bool usb = false; // the Profile's USB values are in use
     bool genesisMode = false; // a mode the firmware Genesis allows has too
     uint16_t idleLeftX = 0, idleLeftY = 0, idleRightX = 0, idleRightY = 0;
 

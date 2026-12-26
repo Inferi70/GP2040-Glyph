@@ -12,6 +12,7 @@
 #include "glyph/plugs.h"
 #include "glyph/profiles.h"
 #include "glyph/status.h"
+#include "glyph/stick_output.h"
 #include "storagemanager.h"
 #include "version.h"
 
@@ -82,6 +83,10 @@ static constexpr struct { const char* label; size_t offset; Function button; } k
     {"Mid Shield", offsetof(StickValues, midShield), Function::MidShield},
 };
 static constexpr int kFullPress = 140; // what a full L or R press sends
+
+// Stick values for USB are shown and changed in tenths of a percent
+static int tenthsOf(int tilt) { return (tilt * 1000 + FullTilt / 2) / FullTilt; }
+static constexpr uint8_t kSlowRepeats = 10; // while a key is held, before it goes ten times as fast
 
 // Upstream's colors, and the one every Profile starts with
 static constexpr struct { const char* label; uint32_t color; } kColors[] = {
@@ -206,19 +211,30 @@ void GlyphMenuScreen::act(GpioAction action) {
     const bool up = action == GpioAction::MENU_NAVIGATION_UP, down = action == GpioAction::MENU_NAVIGATION_DOWN;
     const Page page = top().page;
 
-    lastActionMs = getMillis();
+    const uint32_t now = getMillis();
+    const bool repeated = action == lastAction && now - lastActionMs < 150; // a held key is faster than this
+    repeats = repeated ? std::min(repeats + 1, 255) : 0;
+    lastAction = action;
+    lastActionMs = now;
     if (page == Page::Resetting)
         return;
     if (page == Page::Number) {
         const uint8_t which = top().subject;
-        const int now = numberValue(which);
+        const int value = numberValue(which);
         if (up || down) {
-            changeNumber(which, now + (up ? -1 : 1));
+            const int step = up ? -1 : 1;
+            if (isUsbNumber(which)) {
+                const int tenths = std::clamp(tenthsOf(value) + step * (repeats < kSlowRepeats ? 1 : 10), 1, 1000);
+                // Back at the number it had, it is the same value again, which may lie between two tenths
+                changeNumber(which, tenths == tenthsOf(previousNumber) ? previousNumber : (tenths * FullTilt + 500) / 1000);
+            } else {
+                changeNumber(which, value + step);
+            }
         } else if (action == GpioAction::MENU_NAVIGATION_BACK) {
             changeNumber(which, previousNumber);
             back();
         } else if (action == GpioAction::MENU_NAVIGATION_SELECT) {
-            if (now != previousNumber)
+            if (value != previousNumber)
                 save();
             back();
         }
@@ -656,7 +672,17 @@ void GlyphMenuScreen::restart(System::BootMode mode) {
     EventManager::getInstance().triggerEvent(new GPRestartEvent(mode));
 }
 
+// The list of stick values that is in use now
+bool GlyphMenuScreen::isUsbNumber(uint8_t which) {
+    return which < LightShieldValue && usesUsbSticks(profile(), currentMode());
+}
+
 int GlyphMenuScreen::numberValue(uint8_t which) {
+    if (isUsbNumber(which)) {
+        uint16_t value;
+        memcpy(&value, profile().usbSticks.bytes + kStickNumbers[which].offset * sizeof(value), sizeof(value));
+        return value;
+    }
     if (which < StickNumbers)
         return profile().sticks.bytes[kStickNumbers[which].offset];
     return which == Brightness ? Storage::getInstance().getAnimationOptions().brightness :
@@ -665,13 +691,20 @@ int GlyphMenuScreen::numberValue(uint8_t which) {
 
 std::string GlyphMenuScreen::number(uint8_t which) {
     const int value = numberValue(which);
+    if (isUsbNumber(which)) {
+        const int tenths = tenthsOf(value);
+        return std::to_string(tenths / 10) + (tenths == 1000 ? "" : "." + std::to_string(tenths % 10)) + "%";
+    }
     if (which == Brightness)
         return std::to_string(value * 100 / AnimationStation::getInstance().getBrightnessSteps()) + "%";
     return std::to_string(value) + (which == TurboSpeed ? "/s" : "");
 }
 
 void GlyphMenuScreen::changeNumber(uint8_t which, int value) {
-    if (which < StickNumbers) {
+    if (isUsbNumber(which)) {
+        const uint16_t tilt = value;
+        memcpy(profile().usbSticks.bytes + kStickNumbers[which].offset * sizeof(tilt), &tilt, sizeof(tilt));
+    } else if (which < StickNumbers) {
         profile().sticks.bytes[kStickNumbers[which].offset] = std::clamp(value, 1, 127);
     } else if (which == Brightness) {
         AnimationStation& leds = AnimationStation::getInstance();
@@ -683,11 +716,12 @@ void GlyphMenuScreen::changeNumber(uint8_t which, int value) {
     }
 }
 
-// Where the left stick goes with this number, from its center
-Point GlyphMenuScreen::numberPoint(uint8_t which) {
-    const StickValues& values = reinterpret_cast<const StickValues&>(profile().sticks.bytes);
-    const ModifierValues& modifier = which >= ModYSide ? values.modY : values.modX;
-    return which == ModXSide || which == ModYSide ? Point{modifier.side, 0} : modifier.diagonal[CNone];
+// Draws where the left stick goes with this number
+void GlyphMenuScreen::drawNumberPoint(int x, int y, int radius, uint8_t which) {
+    const uint8_t side = which >= ModYSide ? ModYSide : ModXSide;
+    const bool diagonal = which != side;
+    drawStick(x, y, radius, numberValue(diagonal ? side + 1 : side), diagonal ? numberValue(side + 2) : 0,
+        isUsbNumber(which) ? FullTilt : 80); // the circle: full tilt, or how far a stick goes in Melee
 }
 
 void GlyphMenuScreen::fill(int x, int y, int width, int height, bool dark) {
@@ -904,7 +938,8 @@ void GlyphMenuScreen::drawList() {
 
     drawTitle();
     // The two with a picture beside them are narrower
-    const int listWidth = frame.page == Page::Profiles ? 63 : frame.page == Page::StickValues ? 90 : 128;
+    const bool percent = frame.page == Page::StickValues && isUsbNumber(rows[cursor].id); // these need more room
+    const int listWidth = frame.page == Page::Profiles ? 63 : frame.page == Page::StickValues ? (percent ? 106 : 90) : 128;
     const int width = rowCount > kVisibleRows ? listWidth - 3 : listWidth;
     for (uint8_t line = 0; line < kVisibleRows && frame.first + line < rowCount; line++) {
         const Row& row = rows[frame.first + line];
@@ -960,7 +995,7 @@ void GlyphMenuScreen::drawList() {
         GlyphPlayScreen::drawSmallButtons(getRenderer(), 64, 14,
             GlyphPlayScreen::usedButtons(glyphOptions().profiles[rows[cursor].id]));
     else if (frame.page == Page::StickValues)
-        drawStick(109, 31, 17, numberPoint(rows[cursor].id));
+        drawNumberPoint(percent ? 117 : 109, 31, percent ? 10 : 17, rows[cursor].id);
     drawKeys(icons::kKeyBack, icons::kKeyUp, icons::kKeyDown, icons::kKeyOk, rows[cursor].word);
 }
 
@@ -968,8 +1003,9 @@ void GlyphMenuScreen::drawNumber() {
     const uint8_t which = top().subject;
     drawTitle();
     if (which < LightShieldValue) {
-        textAround(40, 20, number(which), 3);
-        drawStick(106, 30, 20, numberPoint(which));
+        const bool percent = isUsbNumber(which);
+        textAround(40, percent ? 24 : 20, number(which), percent ? 2 : 3);
+        drawNumberPoint(106, 30, 20, which);
     } else {
         textAround(64, 14, number(which), 3);
         outline(13, 42, 102, 8);
@@ -985,9 +1021,8 @@ void GlyphMenuScreen::drawNumber() {
     drawKeys(icons::kKeyBack, icons::kKeyMinus, icons::kKeyPlus, icons::kKeyOk, "Keep");
 }
 
-// How far a stick goes in Melee, with a dot where it is. Always to the upper right.
-void GlyphMenuScreen::drawStick(int x, int y, int radius, Point point) {
-    constexpr int edge = 80; // of the 127 a value can have
+// A circle that stands for a distance of `edge`, with a dot where the stick is. Always to the upper right.
+void GlyphMenuScreen::drawStick(int x, int y, int radius, int stickX, int stickY, int edge) {
     for (int angle = 0; angle < 360; angle += 3) {
         const float radians = angle * static_cast<float>(M_PI) / 180;
         getRenderer()->drawPixel(x + lroundf(radius * cosf(radians)), y + lroundf(radius * sinf(radians)), 1);
@@ -996,8 +1031,8 @@ void GlyphMenuScreen::drawStick(int x, int y, int radius, Point point) {
         getRenderer()->drawPixel(x + i, y, 1);
         getRenderer()->drawPixel(x, y + i, 1);
     }
-    const int dotX = x + (std::min<int>(point.x, edge) * radius + edge / 2) / edge;
-    const int dotY = y - (std::min<int>(point.y, edge) * radius + edge / 2) / edge;
+    const int dotX = x + (std::min(stickX, edge) * radius + edge / 2) / edge;
+    const int dotY = y - (std::min(stickY, edge) * radius + edge / 2) / edge;
     fill(dotX - 2, dotY - 2, 5, 5, true);
     fill(dotX - 1, dotY - 1, 3, 3);
 }
@@ -1035,6 +1070,8 @@ void GlyphMenuScreen::drawTitle() {
     std::string title = frame.page == Page::Number ? kNumberTitles[frame.subject] : frame.title;
     if (frame.page == Page::EditProfile)
         title = "Edit " + std::string(profile().name);
+    else if (frame.page == Page::StickValues)
+        title += isUsbNumber(0) ? " USB" : " GameCube";
     else if (frame.page == Page::ResetProfile)
         title = "Reset " + std::string(profile().name).substr(0, kColumns - 7) + "?";
     else if (frame.page == Page::ResetEverything)

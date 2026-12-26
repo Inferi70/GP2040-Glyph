@@ -34,6 +34,7 @@ add_library(glyph
     ${REPO}/src/glyph/glyph_web.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp
     ${REPO}/src/glyph/menu_buttons.cpp
+    ${REPO}/src/glyph/stick_output.cpp
     ${REPO}/src/drivers/gamecube/gamecube_protocol.cpp
     ${PROTO_OUTPUT_DIR}/config.pb.c
     ${PROTO_OUTPUT_DIR}/enums.pb.c
@@ -48,6 +49,10 @@ target_compile_options(glyph PRIVATE -Wall -Wextra)
 add_executable(profiles_test profiles_test.cpp)
 target_link_libraries(profiles_test glyph)
 add_test(NAME profiles COMMAND profiles_test)
+
+add_executable(stick_output_test stick_output_test.cpp)
+target_link_libraries(stick_output_test glyph)
+add_test(NAME stick_output COMMAND stick_output_test)
 
 add_executable(web_test web_test.cpp)
 target_link_libraries(web_test glyph)
