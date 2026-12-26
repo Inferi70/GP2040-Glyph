@@ -1,3 +1,64 @@
+# GP2040-CE for the Glyph
+
+[GP2040-CE](https://github.com/OpenStickCommunity/GP2040-CE) with everything a Glyph MK6 needs: GameCube and Wii output, Modifiers with their own stick values, Melee tournament rules, and a menu and web pages made for its buttons.
+
+> **Beta.** It passes its tests on a PC and in an emulator, but it has not been confirmed on every console yet. Save a backup of your settings before you update.
+
+## What is different from GP2040-CE
+
+|  | GP2040-CE | This firmware |
+| --- | --- | --- |
+| Glyph MK6 | No board for it | All 42 buttons, the screen and the lights |
+| GameCube and Wii | No | Yes, found by itself when you plug in |
+| Profiles | Up to 6, with a button layout each | Up to 20, each with a game, buttons, stick values, opposite directions and colors |
+| Games | – | Ready-made Profiles for Melee, Brawl / Project M, Ultimate, Rivals, Rivals 2, Smash 64 and fighting games |
+| ModX and ModY | Tilt add-on: two amounts, for all games | An angle for each direction, also with A, B, C buttons or shield held |
+| Stick values | – | One list for GameCube, and one for USB that uses each console's full stick range |
+| Melee tournament rules | – | A Tournament switch that follows CarVac's HayBox 23.1, the firmware Genesis allows |
+| Light and mid shield | – | Yes |
+| Opposite directions (SOCD) | A mode for each profile, or your own for up/down and left/right | The same choices, set separately for the stick, C-stick and D-pad |
+| On-screen menu | Mini Menu | Made for the Glyph, with pictures of its buttons |
+| Web page for buttons | By chip pin | Click a button on a picture of the Glyph |
+| Settings when power is lost during a save | Can be lost | A second copy keeps them |
+
+Everything else is GP2040-CE: PC, Switch, Switch 2, PlayStation and Xbox modes, turbo, macros, light animations and the USB port. Some consoles need an authentication device, [as with GP2040-CE](https://gp2040-ce.info/faq/faq-console-compatibility).
+
+Tournament follows the rules, but no tournament has approved this firmware. Ask the organizers before you use it at an event.
+
+## On the Glyph's screen
+
+![Nine screens of the Glyph: playing, main menu, Profile, Plug Into, Tournament, Stick Values, Colors, Test Buttons and Tools](configs/GlyphMK6/assets/menus.png)
+
+Hold MB1, the top left button, for half a second to open the menu.
+
+## In the web config
+
+![GP2040-CE's pin mapping page beside this firmware's Button Layout, Stick Values and Colors pages](configs/GlyphMK6/assets/web-config.png)
+
+Choose Tools > Web Config in the menu, or hold MB7 while you plug the Glyph into a PC. Then open [http://192.168.7.1](http://192.168.7.1).
+
+## Update a Glyph
+
+1. Save a backup in the web config, under Configuration > Data Backup and Restoration.
+2. Choose Tools > Update Firmware in the menu. The Glyph shows up on your PC as a drive.
+3. Copy the `.uf2` file onto that drive. The Glyph restarts by itself.
+
+## Build it
+
+You need the same tools as for GP2040-CE, listed under [Building](#building).
+
+```bash
+git clone -b 0.8.0-beta https://github.com/Inferi70/GP-2040-Glyph.git
+cd GP-2040-Glyph
+export GP2040_BOARDCONFIG=GlyphMK6
+cmake -B build
+cmake --build build --parallel 8
+```
+
+---
+
+The rest of this page is GP2040-CE's own README.
+
 <p align="center">
   <a href="https://gp2040-ce.info">
     <img alt="GP2040-CE" src="https://raw.githubusercontent.com/OpenStickCommunity/Site/main/docs/assets/images/gp2040-ce-logo.png" />
