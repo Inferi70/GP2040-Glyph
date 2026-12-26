@@ -2487,9 +2487,11 @@ void hotkeysMigration(Config& config)
 //
 //                       FlashPROM block
 // ┌────────────────────────────┴─────────────────────────────┐
-// ┌──────────────┬────────────────────────────────────┬──────┐
-// │Unused memory │Protobuf data                       │Footer│
-// └──────────────┴────────────────────────────────────┴──────┘
+// ┌──────┬───────┬────────────────────────────────────┬──────┐
+// │Number│Unused │Protobuf data                       │Footer│
+// └──────┴───────┴────────────────────────────────────┴──────┘
+//
+// There are two such blocks. FlashPROM numbers them and writes them in turn, so one of them is always complete.
 //
 struct ConfigFooter
 {
@@ -2510,18 +2512,18 @@ static const uint32_t FOOTER_MAGIC = 0xd2f1e365;
 
 // Verify that the maximum size of the serialized Config object fits into the allocated flash block
 #if defined(Config_size)
-    static_assert(Config_size + sizeof(ConfigFooter) <= EEPROM_SIZE_BYTES, "Maximum size of Config exceeds the maximum size allocated for FlashPROM");
+    static_assert(EEPROM_NUMBER_BYTES + Config_size + sizeof(ConfigFooter) <= EEPROM_SIZE_BYTES, "Maximum size of Config exceeds the maximum size allocated for FlashPROM");
 #else
     #error "Maximum size of Config cannot be determined statically, make sure that you do not use any dynamically sized arrays or strings"
 #endif
 
 static_assert(std::size(GpioMappings{}.pins) >= NUM_BANK0_GPIOS, "GpioMappings.pins max_count is smaller than NUM_BANK0_GPIOS for this platform");
 
-static bool loadConfigInner(Config& config)
+static bool loadConfigInner(Config& config, uint32_t address)
 {
     config = Config Config_init_zero;
 
-    const uint8_t* flashEnd = reinterpret_cast<const uint8_t*>(EEPROM_ADDRESS_START) + EEPROM_SIZE_BYTES;
+    const uint8_t* flashEnd = reinterpret_cast<const uint8_t*>(address) + EEPROM_SIZE_BYTES;
     ConfigFooter footer;
     memcpy(&footer, flashEnd - sizeof(ConfigFooter), sizeof(footer));
 
@@ -2550,10 +2552,24 @@ static bool loadConfigInner(Config& config)
     return pb_decode(&inputStream, Config_fields, &config);
 }
 
+static bool loadNewestConfig(Config& config)
+{
+    const uint32_t newest = FlashPROM::newest();
+    for (const uint32_t address : { newest, FlashPROM::other(newest) })
+    {
+        if (loadConfigInner(config, address))
+        {
+            EEPROM.use(address);
+            return true;
+        }
+    }
+    return false;
+}
+
 void ConfigUtils::load(Config& config)
 {
     // First try to load from Protobuf storage, if that fails fall back to legacy storage.
-    const bool loaded = loadConfigInner(config) || fromLegacyStorage(config);
+    const bool loaded = loadNewestConfig(config) || fromLegacyStorage(config);
 
     if (!loaded)
     {
