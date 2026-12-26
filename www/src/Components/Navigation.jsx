@@ -1,6 +1,13 @@
 import { useContext, useState } from 'react';
-import { Nav, NavDropdown, Navbar, Button, Modal } from 'react-bootstrap';
-import { NavLink } from 'react-router-dom';
+import {
+	Alert,
+	Nav,
+	NavDropdown,
+	Navbar,
+	Button,
+	Modal,
+} from 'react-bootstrap';
+import { Link, NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AppContext } from '../Contexts/AppContext';
 import FormSelect from './FormSelect';
@@ -177,6 +184,20 @@ const Navigation = () => {
 					{isRebooting === -1
 						? t('Navigation:reboot-modal-success')
 						: t('Navigation:reboot-modal-body')}
+					{isGlyph && isRebooting === null && (
+						<Alert variant="warning" className="mt-3 mb-0">
+							<p>{t('Glyph:backup-before-update')}</p>
+							<Button
+								as={Link}
+								to="/backup"
+								size="sm"
+								variant="warning"
+								onClick={handleClose}
+							>
+								{t('Glyph:backup-open')}
+							</Button>
+						</Alert>
+					)}
 				</Modal.Body>
 				<Modal.Footer>
 					<Button

@@ -294,6 +294,10 @@ export default {
 	'plot-modx': '+ ModX',
 	'plot-side': 'one direction',
 
+	'backup-before-update':
+		'Updating the firmware with USB (BOOTSEL)? Save a backup of your settings to your PC first. If something goes wrong, you can load it again.',
+	'backup-open': 'Open the backup page',
+
 	'help-label': 'Help: {{title}}',
 	help: {
 		game: {
