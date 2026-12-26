@@ -2,7 +2,7 @@
  * Glyph MK6 board definition for GP2040-CE.
  *
  * The button matrix is scanned by the GlyphInput addon, so the matrix,
- * OLED, LED, and legacy console pins are reserved from GP2040's normal
+ * OLED, LED, and console pins are reserved from GP2040's normal
  * one-GPIO-per-button mapper.
  */
 
@@ -52,7 +52,7 @@
 #define TURBO_ENABLED 1
 #define DEFAULT_SOCD_MODE SOCD_MODE_BYPASS // each Profile cleans its own directions
 
-// Keyboard fallback. The matrix addon is responsible for gamepad input.
+// Keyboard fallback. GlyphInput is responsible for gamepad input.
 #define KEY_DPAD_UP     HID_KEY_ARROW_UP
 #define KEY_DPAD_DOWN   HID_KEY_ARROW_DOWN
 #define KEY_DPAD_RIGHT  HID_KEY_ARROW_RIGHT
@@ -139,7 +139,6 @@
 #define DISPLAY_SIZE GPGFX_DisplaySize::SIZE_128x64
 #define BUTTON_LAYOUT BUTTON_LAYOUT_BOARD_DEFINED_A
 #define BUTTON_LAYOUT_RIGHT BUTTON_LAYOUT_BOARD_DEFINED_B
-#define GLYPH_DISPLAY_SCREEN 1
 
 #define USB_PERIPHERAL_ENABLED 0
 #define USB_PERIPHERAL_PIN_DPLUS 4
