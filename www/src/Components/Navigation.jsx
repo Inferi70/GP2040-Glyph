@@ -77,20 +77,25 @@ const Navigation = () => {
 						{t('Navigation:settings-label')}
 					</Nav.Link>
 					<NavDropdown title={t('Navigation:config-label')}>
-						<NavDropdown.Item
-							as={NavLink}
-							eventKey={eventKey++}
-							to="/pin-mapping"
-						>
-							{t('Navigation:pin-mapping-label')}
-						</NavDropdown.Item>
-						<NavDropdown.Item
-							as={NavLink}
-							eventKey={eventKey++}
-							to="/boot-mode-mapping"
-						>
-							{t('Navigation:boot-mode-mapping-label')}
-						</NavDropdown.Item>
+						{/* The Glyph's buttons are not on pins */}
+						{!isGlyph && (
+							<>
+								<NavDropdown.Item
+									as={NavLink}
+									eventKey={eventKey++}
+									to="/pin-mapping"
+								>
+									{t('Navigation:pin-mapping-label')}
+								</NavDropdown.Item>
+								<NavDropdown.Item
+									as={NavLink}
+									eventKey={eventKey++}
+									to="/boot-mode-mapping"
+								>
+									{t('Navigation:boot-mode-mapping-label')}
+								</NavDropdown.Item>
+							</>
+						)}
 						<NavDropdown.Item
 							as={NavLink}
 							eventKey={eventKey++}
