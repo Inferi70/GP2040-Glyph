@@ -77,25 +77,25 @@ const Navigation = () => {
 						{t('Navigation:settings-label')}
 					</Nav.Link>
 					<NavDropdown title={t('Navigation:config-label')}>
-						{/* The Glyph's buttons are not on pins */}
-						{!isGlyph && (
-							<>
-								<NavDropdown.Item
-									as={NavLink}
-									eventKey={eventKey++}
-									to="/pin-mapping"
-								>
-									{t('Navigation:pin-mapping-label')}
-								</NavDropdown.Item>
-								<NavDropdown.Item
-									as={NavLink}
-									eventKey={eventKey++}
-									to="/boot-mode-mapping"
-								>
-									{t('Navigation:boot-mode-mapping-label')}
-								</NavDropdown.Item>
-							</>
-						)}
+						{/* The Glyph's buttons are not on pins. The arrow keys only skip what is disabled. */}
+						<NavDropdown.Item
+							as={NavLink}
+							eventKey={eventKey++}
+							to="/pin-mapping"
+							hidden={isGlyph}
+							disabled={isGlyph}
+						>
+							{t('Navigation:pin-mapping-label')}
+						</NavDropdown.Item>
+						<NavDropdown.Item
+							as={NavLink}
+							eventKey={eventKey++}
+							to="/boot-mode-mapping"
+							hidden={isGlyph}
+							disabled={isGlyph}
+						>
+							{t('Navigation:boot-mode-mapping-label')}
+						</NavDropdown.Item>
 						<NavDropdown.Item
 							as={NavLink}
 							eventKey={eventKey++}
