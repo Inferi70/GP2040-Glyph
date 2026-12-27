@@ -108,6 +108,38 @@ const LabelWithHelp = ({ id, text }: { id: string; text: string }) => (
 	</div>
 );
 
+// One of two choices. Its texts are `<id>-label`, `<id>-options` and `<id>-help`.
+const EitherOr = ({
+	id,
+	help = id,
+	value,
+	onChange,
+}: {
+	id: string;
+	help?: string;
+	value: number;
+	onChange: (value: number) => void;
+}) => {
+	const t = useText();
+	return (
+		<div className="mb-3" role="radiogroup" aria-label={t(`${id}-label`)}>
+			<LabelWithHelp id={help} text={t(`${id}-label`)} />
+			{[0, 1].map((option) => (
+				<Form.Check
+					inline
+					key={option}
+					type="radio"
+					id={`glyph-${id}-${option}`}
+					label={t(`${id}-options.${option}`)}
+					checked={value === option}
+					onChange={() => onChange(option)}
+				/>
+			))}
+			<div className="form-text">{t(`${id}-help`)}</div>
+		</div>
+	);
+};
+
 const isGoodName = (name: string) =>
 	name.length <= NAME_LENGTH && /^(?=.*[!-~])[ -~]+$/.test(name);
 
@@ -830,50 +862,21 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 			<Locked profile={profile} />
 			<Section title={t('page-sticks')}>
 				{profile.game === MELEE && (
-					<div
-						className="mb-3"
-						role="radiogroup"
-						aria-label={t('wavedash-label')}
-					>
-						<LabelWithHelp id="wavedash" text={t('wavedash-label')} />
-						{[0, 1].map((wavedash) => (
-							<Form.Check
-								inline
-								key={wavedash}
-								type="radio"
-								id={`glyph-wavedash-${wavedash}`}
-								label={t(`wavedash-options.${wavedash}`)}
-								checked={profile.wavedash === wavedash}
-								onChange={() =>
-									edit((profile) => (profile.wavedash = wavedash))
-								}
-							/>
-						))}
-						<div className="form-text">{t('wavedash-help')}</div>
-					</div>
+					<EitherOr
+						id="wavedash"
+						value={profile.wavedash}
+						onChange={(value) => edit((profile) => (profile.wavedash = value))}
+					/>
 				)}
 				{profile.game === RIVALS2 && (
-					<div
-						className="mb-3"
-						role="radiogroup"
-						aria-label={t('rivals2-sticks-label')}
-					>
-						<LabelWithHelp id="stick-set" text={t('rivals2-sticks-label')} />
-						{[0, 1].map((set) => (
-							<Form.Check
-								inline
-								key={set}
-								type="radio"
-								id={`glyph-rivals2-sticks-${set}`}
-								label={t(`rivals2-sticks-options.${set}`)}
-								checked={profile.rivals2Sticks === set}
-								onChange={() =>
-									edit((profile) => (profile.rivals2Sticks = set))
-								}
-							/>
-						))}
-						<div className="form-text">{t('rivals2-sticks-help')}</div>
-					</div>
+					<EitherOr
+						id="rivals2-sticks"
+						help="stick-set"
+						value={profile.rivals2Sticks}
+						onChange={(value) =>
+							edit((profile) => (profile.rivals2Sticks = value))
+						}
+					/>
 				)}
 				{everywhere ? (
 					<p>{t('sticks-everywhere')}</p>
