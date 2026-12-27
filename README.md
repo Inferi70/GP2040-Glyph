@@ -14,7 +14,7 @@
 | Games | – | Ready-made Profiles for Melee, Brawl / Project M, Ultimate, Rivals, Rivals 2, Smash 64 and fighting games |
 | ModX and ModY | Tilt add-on: two amounts, for all games | An angle for each direction, also with A, B, C buttons or shield held |
 | Stick values | – | One list for GameCube, and one for USB that uses each console's full stick range |
-| Melee tournament rules | – | A Tournament switch that follows CarVac's HayBox 23.1, the firmware Genesis allows |
+| Melee tournament rules | – | A Tournament switch that follows CarVac's HayBox 23.1. The Genesis rules allow HayBox 23.0 and newer |
 | Light and mid shield | – | Yes |
 | Opposite directions (SOCD) | A mode for each profile, or your own for up/down and left/right | The same choices, set separately for the stick, C-stick and D-pad |
 | On-screen menu | Mini Menu | Made for the Glyph, with pictures of its buttons |
@@ -23,7 +23,7 @@
 
 Everything else is GP2040-CE: PC, Switch, Switch 2, PlayStation and Xbox modes, turbo, macros, light animations and the USB port. Some consoles need an authentication device, [as with GP2040-CE](https://gp2040-ce.info/faq/faq-console-compatibility).
 
-Tournament follows the rules, but no tournament has approved this firmware. Ask the organizers before you use it at an event.
+Tournament uses the same values and rules as HayBox 23.1, but it is slightly faster: on average, a button is sent about 0.25 ms sooner, and the stick arrives about 0.5 ms sooner. No tournament has approved this firmware. Ask the organizers before you use it at an event.
 
 ## On the Glyph's screen
 
@@ -39,21 +39,33 @@ Choose Tools > Web Config in the menu, or hold MB7 while you plug the Glyph into
 
 ## Update a Glyph
 
-1. Save a backup in the web config, under Configuration > Data Backup and Restoration.
-2. Choose Tools > Update Firmware in the menu. The Glyph shows up on your PC as a drive.
-3. Copy the `.uf2` file onto that drive. The Glyph restarts by itself.
+1. Download the `.uf2` file from the [releases page](https://github.com/Inferi70/GP-2040-Glyph/releases).
+2. Save a backup in the web config, under Configuration > Data Backup and Restoration.
+3. Choose Tools > Update Firmware in the menu. The Glyph shows up on your PC as a drive.
+4. Copy the `.uf2` file onto that drive. The Glyph restarts by itself.
+
+If the menu does not open, hold Select, Start and D-pad up while you plug the Glyph into a PC. In the Melee Profile, those are MB6, MB7 and LT6. D-pad up is RF8 for Brawl, Ultimate and both Rivals, LT6 for Smash 64, and LT1 for FGC and Split FGC.
 
 ## Build it
 
-You need the same tools as for GP2040-CE, listed under [Building](#building).
+You need the same tools as for GP2040-CE, listed under [Building](#building). Python must be 3.9 to 3.13: a package that the build needs does not install on 3.14.
 
 ```bash
-git clone -b 0.8.0-beta https://github.com/Inferi70/GP-2040-Glyph.git
+git clone https://github.com/Inferi70/GP-2040-Glyph.git
 cd GP-2040-Glyph
 export GP2040_BOARDCONFIG=GlyphMK6
 cmake -B build
 cmake --build build --parallel 8
 ```
+
+## Credits and licence
+
+This firmware as a whole is under the [GPL-3.0](LICENSE). The code that comes from GP2040-CE is also under its [MIT licence](LICENSE.MIT). Besides GP2040-CE, it uses the work of:
+
+- [HayBox](https://github.com/JonnyHaystack/HayBox) by Jonathan Haylett (GPL-3.0): stick values and button layouts, in `src/glyph/profiles.cpp`
+- [CarVac's HayBox](https://github.com/CarVac/HayBox) (GPL-3.0): the Melee tournament rules, ported in `src/glyph/melee_ruleset.cpp`, and the Melee stick values
+- [FW-Glyph](https://github.com/LimitLabs/FW-Glyph) by Limit Labs (GPL-3.0): the wiring of the Glyph's buttons, and the Rivals 2 values of the official firmware
+- [joybus-pio](https://github.com/JonnyHaystack/joybus-pio) by Jonathan Haylett ([LGPL-3.0](LICENSE.LGPL)): the program that talks to a GameCube, in `src/drivers/gamecube/joybus.pio`
 
 ---
 
@@ -70,7 +82,7 @@ The rest of this page is GP2040-CE's own README.
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/OpenStickCommunity/GP2040-CE" /></a>
+  <a href="LICENSE.MIT"><img alt="License: MIT" src="https://img.shields.io/github/license/OpenStickCommunity/GP2040-CE" /></a>
   <a href="https://github.com/OpenStickCommunity/GP2040-CE/actions/workflows/cmake.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/OpenStickCommunity/GP2040-CE/cmake.yml" /></a>
   <a href="https://github.com/OpenStickCommunity/GP2040-CE/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/OpenStickCommunity/GP2040-CE" /></a>
   <br />

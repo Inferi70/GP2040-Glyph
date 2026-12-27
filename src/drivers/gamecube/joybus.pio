@@ -1,3 +1,6 @@
+; From joybus-pio by Jonathan Haylett, LGPL-3.0 (see LICENSE.LGPL): https://github.com/JonnyHaystack/joybus-pio
+; Changed for this firmware in 2026: comments and joybus_program_send_init() removed.
+
 .program joybus
 
 .define public T1 10

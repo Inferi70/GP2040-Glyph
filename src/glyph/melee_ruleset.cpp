@@ -1,3 +1,5 @@
+// Ported from src/modes/MeleeLimits.cpp of CarVac's HayBox, GPL-3.0: https://github.com/CarVac/HayBox
+
 #include "glyph/melee_ruleset.h"
 
 #include <algorithm>
