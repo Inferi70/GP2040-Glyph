@@ -1,5 +1,6 @@
 #include "glyph/menu_buttons.h"
 #include "glyph/profiles.h"
+#include "glyph/save_timing.h"
 #include "glyph/stick_output.h"
 
 #include "gamepad/GamepadState.h"
@@ -591,6 +592,41 @@ static void testChoosing()
     CHECK(!chooseMode(config, INPUT_MODE_XINPUT) && port); // and stays on
 }
 
+static void testSaveTiming()
+{
+    const uint64_t start = 1000000, idle = SaveTiming::kIdleUs;
+    SaveTiming usb;
+    CHECK(usb.canSave());
+    usb.update(Menu::Closed, true, false, start);
+    CHECK(usb.canSave()); // any time
+
+    SaveTiming console;
+    const auto update = [&](Menu menu, bool pressed, uint64_t at) { return console.update(menu, pressed, true, at); };
+    update(Menu::Closed, false, start);
+    CHECK(!console.canSave()); // not right after the start either
+    // A hotkey while playing is saved once nothing has been down for a while
+    update(Menu::Closed, true, start + idle);
+    CHECK(!console.canSave());
+    update(Menu::Closed, false, start + 2 * idle - 1);
+    CHECK(!console.canSave());
+    update(Menu::Closed, false, start + 2 * idle);
+    CHECK(console.canSave());
+    update(Menu::Closed, true, start + 2 * idle + 1);
+    CHECK(!console.canSave());
+
+    // An open menu may show a value that is not chosen yet
+    const uint64_t open = start + 3 * idle, close = start + 6 * idle;
+    update(Menu::Open, false, open);
+    CHECK(update(Menu::Open, false, open + 2 * idle) == Menu::Open && !console.canSave());
+    // Closing: one pass to save, then the flash is written before the game gets the buttons
+    CHECK(update(Menu::Closing, true, close) == Menu::Closing && console.canSave());
+    CHECK(update(Menu::Closing, true, close + 1) == Menu::Closing && !console.canSave());
+    CHECK(update(Menu::Closing, true, close + SaveTiming::kWrittenUs) == Menu::Closing);
+    CHECK(update(Menu::Closing, true, close + 1 + SaveTiming::kWrittenUs) == Menu::Closed && !console.canSave());
+    update(Menu::Closed, false, close + idle);
+    CHECK(!console.canSave());
+}
+
 static void testUpstreamOutput()
 {
     // Turbo is on MB2 in every built-in Profile; macros can be assigned
@@ -687,6 +723,7 @@ int main()
     testValues();
     testControllers();
     testChoosing();
+    testSaveTiming();
     testUpstreamOutput();
     testColors();
     testDebounce();

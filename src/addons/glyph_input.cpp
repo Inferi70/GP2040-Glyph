@@ -11,6 +11,8 @@
 
 glyph::Status glyph::status;
 
+static_assert(glyph::SaveTiming::kWrittenUs > EEPROM_WRITE_WAIT * 1000);
+
 void GlyphInput::setup() {
     if (GLYPH_MATRIX_INPUT_ENABLED)
         glyph::setupMatrix();
@@ -46,19 +48,9 @@ uint64_t GlyphInput::updateMenu(uint64_t pressed) {
     if (action != GpioAction::NONE)
         EventManager::getInstance().triggerEvent(new GPMenuNavigateEvent(action));
 
-    if (menu != Menu::Closing) {
-        closing = Closing::No;
-    } else if (closing == Closing::No) {
-        closing = Closing::Saving; // for this pass
-        closedAt = 0;
-    } else {
-        // The flash is written by a timer, a moment after the save
-        closing = Closing::Waiting;
-        if (closedAt == 0)
-            closedAt = now + (EEPROM_WRITE_WAIT + 5) * 1000;
-        else if (now >= closedAt)
-            menu = Menu::Closed;
-    }
+    const Menu before = menu, after = saveTiming.update(before, pressed != 0, console, now);
+    if (after != before) // the screen's core writes it too
+        menu = after;
 
     ignored = menu == Menu::Closed ? ignored & pressed : ignored | pressed;
     return pressed & ~ignored;
@@ -82,9 +74,9 @@ void GlyphInput::preprocess() {
     uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
     glyph::status.presses = glyph::status.presses ^ (pressed & ~glyph::status.pressed);
     glyph::status.pressed = pressed;
+    console = mode == INPUT_MODE_GAMECUBE;
     if (mode != INPUT_MODE_CONFIG) // it has a screen of its own
         pressed = updateMenu(pressed);
-    console = mode == INPUT_MODE_GAMECUBE;
     if (controller == nullptr || controller->mode != mode) // the first passes come before the mode is known
         controller = &glyph::controllerFor(options, mode);
     usb = glyph::usesUsbSticks(profile, mode);

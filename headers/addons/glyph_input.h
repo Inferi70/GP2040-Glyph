@@ -5,6 +5,7 @@
 #include "glyph/controllers.h"
 #include "glyph/melee_ruleset.h"
 #include "glyph/menu_buttons.h"
+#include "glyph/save_timing.h"
 #include "glyph/stick_output.h"
 #include "gpaddon.h"
 
@@ -32,12 +33,8 @@ public:
     void finish(); // GP2040 calls this after every add-on and hotkey
     void centerSticks(); // and this just before the driver
 
-    // Writing to flash stops everything for almost half a second, so on a
-    // console saves wait until the menu closes
-    bool canSave() const { return !console || closing == Closing::Saving; }
+    bool canSave() const { return saveTiming.canSave(); } // GP2040 holds a save until then
 private:
-    enum class Closing : uint8_t { No, Saving, Waiting };
-
     uint64_t updateMenu(uint64_t pressed);
     void findTriggerPins();
     void writeButtons(Gamepad* gamepad);
@@ -46,8 +43,7 @@ private:
 
     glyph::Debouncer debouncer;
     glyph::MenuButtons menuButtons;
-    Closing closing = Closing::No;
-    uint64_t closedAt = 0;
+    glyph::SaveTiming saveTiming;
     uint64_t ignored = 0; // buttons pressed in the menu, until they are released
     glyph::ProfileResolver resolver;
     glyph::MeleeRuleset ruleset;

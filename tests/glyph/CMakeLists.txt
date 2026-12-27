@@ -32,6 +32,7 @@ FetchContent_MakeAvailable(ArduinoJson)
 add_library(glyph
     ${REPO}/src/glyph/controllers.cpp
     ${REPO}/src/glyph/profiles.cpp
+    ${REPO}/src/glyph/save_timing.cpp
     ${REPO}/src/glyph/glyph_web.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp
     ${REPO}/src/glyph/menu_buttons.cpp

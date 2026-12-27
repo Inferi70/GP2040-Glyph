@@ -13,7 +13,7 @@
 
 // The Glyph's menu, worked with MB1 to MB4 as the four keys in its bottom row say. A choice
 // applies and is saved at once; on a console the save waits until the menu
-// closes (GlyphInput::canSave). Only a restart asks first.
+// closes (glyph/save_timing.h). Only a restart asks first.
 class GlyphMenuScreen : public GPScreen {
     public:
         GlyphMenuScreen(GPGFX* renderer) { setRenderer(renderer); }
