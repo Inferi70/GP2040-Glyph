@@ -451,6 +451,11 @@ void GlyphMenuScreen::buildRows() {
         default:
             break;
     }
+    // Reset Profile, a hotkey or the web config may have made the list shorter
+    if (rowCount > 0 && top().cursor >= rowCount) {
+        top().cursor = rowCount - 1;
+        top().first = 0; // drawList() scrolls as far as it needs to
+    }
 }
 
 // OK on a row
@@ -939,7 +944,7 @@ void GlyphMenuScreen::drawScreen() {
 // The entries as pictures in a row, the chosen one large
 void GlyphMenuScreen::drawIcons() {
     buildRows(); // a hotkey or a restart elsewhere may have changed something
-    const uint8_t cursor = std::min<uint8_t>(top().cursor, rowCount - 1);
+    const uint8_t cursor = top().cursor;
     const Row& row = rows[cursor];
     constexpr uint8_t large = icons::kLargeSize + 2, small = icons::kSmallSize + 1;
     const int room = 128 - large - small * (rowCount - 1), gap = room / (rowCount + 1);
@@ -968,7 +973,7 @@ void GlyphMenuScreen::drawIcons() {
 void GlyphMenuScreen::drawList() {
     buildRows();
     Frame& frame = top();
-    const uint8_t cursor = std::min<uint8_t>(frame.cursor, rowCount - 1);
+    const uint8_t cursor = frame.cursor;
     if (cursor < frame.first)
         frame.first = cursor;
     else if (cursor >= frame.first + kVisibleRows)
