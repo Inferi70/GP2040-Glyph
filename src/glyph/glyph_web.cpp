@@ -25,30 +25,13 @@ std::string encode(const Field& field)
     return Base64::Encode(reinterpret_cast<const char*>(field.bytes), sizeof(field.bytes));
 }
 
-// With Tournament on these are not used, but kept for when it is turned off
-const char* brokenValues(const GlyphProfile& profile)
-{
-    const GlyphProfile genesis = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Melee)));
-    if (memcmp(profile.socd.bytes, genesis.socd.bytes, sizeof(genesis.socd.bytes)) != 0)
-        return "ruleSocd";
-    for (const bool shields : {false, true}) {
-        for (size_t i = 0; i < sizeof(genesis.sticks.bytes); i++) {
-            if (isShield(i) == shields && profile.sticks.bytes[i] != genesis.sticks.bytes[i])
-                return shields ? "ruleShields" : "ruleSticks";
-        }
-    }
-    if (memcmp(profile.usbSticks.bytes, genesis.usbSticks.bytes, sizeof(genesis.usbSticks.bytes)) != 0)
-        return "ruleSticks";
-    return nullptr;
-}
-
 std::string profileToJson(const GlyphProfile& profile)
 {
     DynamicJsonDocument doc(JSON_OBJECT_SIZE(kProfileFields) + 640); // the text of the byte fields and the name
     doc["name"] = profile.name;
     doc["game"] = profile.game;
     doc["tournament"] = profile.tournament;
-    doc["keepsOwnValues"] = profile.tournament && brokenValues(profile) != nullptr;
+    doc["keepsOwnValues"] = profile.tournament && changedFromRuleset(profile) != nullptr;
     doc["lastInputMode"] = static_cast<uint8_t>(profile.lastInputMode);
     doc["lastInputType"] = profile.lastInputType;
     doc["analogTriggers"] = profile.analogTriggers;
@@ -115,35 +98,6 @@ bool readName(JsonObjectConst json, GlyphProfile& profile)
     return true;
 }
 
-bool socdIsRight(const GlyphProfile& profile)
-{
-    for (uint8_t axis = 0; axis < SocdAxisCount; axis++) {
-        const uint8_t mode = profile.socd.bytes[axis];
-        const bool vertical = axis % 2 == 0, dpad = axis == DpadVertical || axis == DpadHorizontal;
-        if (mode > SOCD_AXIS_MODE_UP_PRIORITY || (mode == SOCD_AXIS_MODE_UP_PRIORITY && !vertical) || (mode == SOCD_AXIS_MODE_OFF && !dpad))
-            return false;
-    }
-    return true;
-}
-
-// These have no less specific value to fall back on
-constexpr size_t needed[] = {offsetof(StickValues, up), offsetof(StickValues, down), offsetof(StickValues, left),
-    offsetof(StickValues, right), offsetof(StickValues, cStick), offsetof(StickValues, lightShield), offsetof(StickValues, midShield)};
-
-bool sticksAreRight(const GlyphProfile& profile)
-{
-    const uint8_t* values = profile.sticks.bytes;
-    return std::all_of(values, values + sizeof(profile.sticks.bytes), [](uint8_t value) { return value <= 127; }) &&
-        std::none_of(std::begin(needed), std::end(needed), [&](size_t offset) { return values[offset] == 0; });
-}
-
-bool usbSticksAreRight(const GlyphProfile& profile)
-{
-    uint16_t values[sizeof(StickValues)];
-    memcpy(values, profile.usbSticks.bytes, sizeof(values));
-    return std::none_of(std::begin(needed), std::end(needed), [&](size_t offset) { return values[offset] == 0 && !isShield(offset); });
-}
-
 // Returns what is wrong, or nullptr
 const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
 {
@@ -168,17 +122,16 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
         return "lastInputMode";
     profile.lastInputMode = static_cast<InputMode>(mode);
 
-    const auto& buttons = profile.buttons.bytes;
-    if (!read(json, "buttons", profile.buttons) || std::any_of(std::begin(buttons), std::end(buttons),
-            [](uint8_t function) { return function >= static_cast<uint8_t>(Function::Count); }))
-        return "buttons";
-    if (!read(json, "socd", profile.socd) || !socdIsRight(profile)) return "socd";
-    if (!read(json, "sticks", profile.sticks) || !sticksAreRight(profile)) return "sticks";
+    if (!read(json, "buttons", profile.buttons)) return "buttons";
+    if (!read(json, "socd", profile.socd)) return "socd";
+    if (!read(json, "sticks", profile.sticks)) return "sticks";
     if (!json.containsKey("usbSticks")) // an older backup
         convertToUsb(profile);
-    if (!read(json, "usbSticks", profile.usbSticks) || !usbSticksAreRight(profile)) return "usbSticks";
-    if (!read(json, "palette", profile.palette) || paletteColor(profile, 0) != 0) return "palette";
+    if (!read(json, "usbSticks", profile.usbSticks)) return "usbSticks";
+    if (!read(json, "palette", profile.palette)) return "palette";
     if (!read(json, "buttonColors", profile.buttonColors)) return "buttonColors";
+    if (const char* field = invalidField(profile))
+        return field;
 
     if (!profile.tournament)
         return nullptr;
@@ -186,7 +139,7 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
         return "ruleGame";
     if (!buttonsFollowRuleset(profile))
         return "ruleButtons";
-    return keepsOwnValues ? nullptr : brokenValues(profile);
+    return keepsOwnValues ? nullptr : changedFromRuleset(profile);
 }
 
 } // namespace

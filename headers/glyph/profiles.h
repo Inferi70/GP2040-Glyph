@@ -98,11 +98,9 @@ using StickValues = StickValuesOf<uint8_t>;
 using UsbStickValues = StickValuesOf<uint16_t>;
 enum class StickList : uint8_t { GameCube, Usb };
 
-// By its place in the list, which is the same in both
-constexpr bool isShield(size_t index)
-{
-    return index == offsetof(StickValues, lightShield) || index == offsetof(StickValues, midShield);
-}
+// A value's place is the same in both lists: a GlyphStick, or GLYPH_STICK_MOD_X or
+// GLYPH_STICK_MOD_Y plus a GlyphModifierStick
+constexpr bool isShield(size_t place) { return place == GLYPH_STICK_LIGHT_SHIELD || place == GLYPH_STICK_MID_SHIELD; }
 
 constexpr int32_t FullTilt = 65535; // the end of the stick on every console on USB
 
@@ -169,6 +167,19 @@ constexpr uint8_t BuiltInProfileCount = 8;
 GlyphProfile builtInProfile(uint8_t index);
 uint8_t firstBuiltIn(uint8_t game); // the game must be valid
 
+// Whether any button does this
+bool hasFunction(const GlyphProfile& profile, Function function);
+
+// One stick value, by its place. The shields are the GameCube list's in both.
+uint16_t stickValue(const GlyphProfile& profile, StickList list, uint8_t place);
+void setStickValue(GlyphProfile& profile, StickList list, uint8_t place, uint16_t value);
+
+// Up Wins is only for up and down, and only a D-pad can send both directions
+bool socdModeFits(SocdAxis axis, uint8_t mode);
+
+// The first field, by its name in config.proto, with a value that a Profile cannot have, or nullptr
+const char* invalidField(const GlyphProfile& profile);
+
 // MB2 to MB7 have no light
 constexpr bool hasLight(uint8_t button) { return button <= MB1; }
 
@@ -201,6 +212,10 @@ inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == sta
 
 // The Ruleset allows one button for each output. Everything else it enforces itself.
 bool buttonsFollowRuleset(const GlyphProfile& profile);
+
+// What the player changed of the values that the Ruleset replaces: ruleSocd, ruleSticks, ruleShields or
+// nullptr. With Tournament on they are not used, but kept for when it is turned off.
+const char* changedFromRuleset(const GlyphProfile& profile);
 
 // Back to how it came, except its name and what it was last plugged into
 void resetProfile(GlyphOptions& options, uint8_t index);

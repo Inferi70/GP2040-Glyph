@@ -935,3 +935,45 @@ enum MouseMovementMode
     MOUSE_MOVEMENT_LEFT_ANALOG = 1;
     MOUSE_MOVEMENT_RIGHT_ANALOG = 2;
 };
+
+// Glyph: the place of a value in a Profile's two stick lists, StickValuesOf in headers/glyph/profiles.h.
+// A pair has its x there and its y in the next place. In here for the web config; the firmware checks them at build time.
+enum GlyphStick
+{
+    option (nanopb_enumopt).long_names = false;
+
+    GLYPH_STICK_UP = 0;
+    GLYPH_STICK_DOWN = 1;
+    GLYPH_STICK_LEFT = 2;
+    GLYPH_STICK_RIGHT = 3;
+    GLYPH_STICK_DIAGONAL_UP = 4;
+    GLYPH_STICK_DIAGONAL_DOWN = 6;
+    GLYPH_STICK_DIAGONAL_SHIELD_DOWN = 8;
+    GLYPH_STICK_MOD_X = 10; // plus a GlyphModifierStick
+    GLYPH_STICK_MOD_Y = 43; // plus a GlyphModifierStick
+    GLYPH_STICK_C_STICK = 76;
+    GLYPH_STICK_C_STICK_DIAGONAL = 77;
+    GLYPH_STICK_C_STICK_MOD_X = 79;
+    GLYPH_STICK_LIGHT_SHIELD = 81;
+    GLYPH_STICK_MID_SHIELD = 82;
+    GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B = 83;
+}
+
+// Glyph: ModifierValuesOf, from the place of its modifier
+enum GlyphModifierStick
+{
+    option (nanopb_enumopt).long_names = false;
+
+    GLYPH_MODIFIER_SIDE = 0;
+    GLYPH_MODIFIER_SIDE_A = 1;
+    GLYPH_MODIFIER_SIDE_B = 2;
+    GLYPH_MODIFIER_SIDE_SHIELD = 3;
+    GLYPH_MODIFIER_VERTICAL = 4;
+    GLYPH_MODIFIER_VERTICAL_A = 5;
+    GLYPH_MODIFIER_VERTICAL_SHIELD = 6;
+    GLYPH_MODIFIER_DIAGONAL = 7; // a pair for each C direction: none, right, up, left, down
+    GLYPH_MODIFIER_DIAGONAL_B = 17;
+    GLYPH_MODIFIER_DIAGONAL_A = 27;
+    GLYPH_MODIFIER_DIAGONAL_SHIELD = 29;
+    GLYPH_MODIFIER_DIAGONAL_SHIELD_DOWN = 31;
+}

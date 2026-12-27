@@ -529,6 +529,28 @@ static void testMenuButtons()
     CHECK(menu.update(mb2, false, 40000000) == A::NONE);
 }
 
+static void testValues()
+{
+    GlyphProfile profile = builtInProfile(BrawlIndex);
+    const uint8_t side = GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_SIDE};
+    CHECK(stickValue(profile, StickList::GameCube, side) == gameCubeSticks(profile).modX.side);
+    CHECK(stickValue(profile, StickList::Usb, side) == usbSticks(profile).modX.side);
+    setStickValue(profile, StickList::Usb, side, 40000);
+    CHECK(usbSticks(profile).modX.side == 40000 && gameCubeSticks(profile).modX.side != 0);
+    setStickValue(profile, StickList::Usb, GLYPH_STICK_MID_SHIELD, 90); // both lists share the shields
+    CHECK(gameCubeSticks(profile).midShield == 90 && usbSticks(profile).midShield == 0);
+
+    CHECK(socdModeFits(DpadHorizontal, SOCD_AXIS_MODE_OFF) && !socdModeFits(LeftStickHorizontal, SOCD_AXIS_MODE_OFF));
+    CHECK(socdModeFits(CStickVertical, SOCD_AXIS_MODE_UP_PRIORITY) && !socdModeFits(CStickHorizontal, SOCD_AXIS_MODE_UP_PRIORITY));
+
+    // What loads from flash can also be saved from the web config
+    static GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    options.profiles[0].socd.bytes[LeftStickHorizontal] = SOCD_AXIS_MODE_UP_PRIORITY;
+    initOptions(options);
+    CHECK(invalidField(options.profiles[0]) == nullptr);
+}
+
 static void testControllers()
 {
     // Damaged settings: a type or mode that does not exist
@@ -662,6 +684,7 @@ static void testDebounce()
 
 int main()
 {
+    testValues();
     testControllers();
     testChoosing();
     testUpstreamOutput();

@@ -1,4 +1,4 @@
-import { InputMode } from '@proto/enums';
+import { GlyphModifierStick, GlyphStick, InputMode } from '@proto/enums';
 
 import { BUTTONS as UPSTREAM } from '../../Data/Buttons';
 import { INPUT_MODE_OPTIONS } from '../../Data/InputBootModes';
@@ -151,38 +151,38 @@ export const FUNCTION_SIGNS = [
 	...count(6, (i) => `M${i}`),
 ];
 
-// Offsets into GlyphProfile.sticks
+// Places in GlyphProfile.sticks and usbSticks
 export const STICK = {
-	up: 0,
-	down: 1,
-	left: 2,
-	right: 3,
-	diagonalUp: 4,
-	diagonalDown: 6,
-	diagonalShieldDown: 8,
-	modX: 10,
-	modY: 43,
-	cStick: 76,
-	cStickDiagonal: 77,
-	cStickModX: 79,
-	lightShield: 81,
-	midShield: 82,
-	modXDiagonalShieldB: 83,
+	up: GlyphStick.GLYPH_STICK_UP,
+	down: GlyphStick.GLYPH_STICK_DOWN,
+	left: GlyphStick.GLYPH_STICK_LEFT,
+	right: GlyphStick.GLYPH_STICK_RIGHT,
+	diagonalUp: GlyphStick.GLYPH_STICK_DIAGONAL_UP,
+	diagonalDown: GlyphStick.GLYPH_STICK_DIAGONAL_DOWN,
+	diagonalShieldDown: GlyphStick.GLYPH_STICK_DIAGONAL_SHIELD_DOWN,
+	modX: GlyphStick.GLYPH_STICK_MOD_X,
+	modY: GlyphStick.GLYPH_STICK_MOD_Y,
+	cStick: GlyphStick.GLYPH_STICK_C_STICK,
+	cStickDiagonal: GlyphStick.GLYPH_STICK_C_STICK_DIAGONAL,
+	cStickModX: GlyphStick.GLYPH_STICK_C_STICK_MOD_X,
+	lightShield: GlyphStick.GLYPH_STICK_LIGHT_SHIELD,
+	midShield: GlyphStick.GLYPH_STICK_MID_SHIELD,
+	modXDiagonalShieldB: GlyphStick.GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B,
 };
-// Offsets from modX or modY
+// Places from modX or modY
 export const MOD = {
-	side: 0,
-	sideA: 1,
-	sideB: 2,
-	sideShield: 3,
-	vertical: 4,
-	verticalA: 5,
-	verticalShield: 6,
-	diagonal: 7, // a point for each C direction: none, right, up, left, down
-	diagonalB: 17,
-	diagonalA: 27,
-	diagonalShield: 29,
-	diagonalShieldDown: 31,
+	side: GlyphModifierStick.GLYPH_MODIFIER_SIDE,
+	sideA: GlyphModifierStick.GLYPH_MODIFIER_SIDE_A,
+	sideB: GlyphModifierStick.GLYPH_MODIFIER_SIDE_B,
+	sideShield: GlyphModifierStick.GLYPH_MODIFIER_SIDE_SHIELD,
+	vertical: GlyphModifierStick.GLYPH_MODIFIER_VERTICAL,
+	verticalA: GlyphModifierStick.GLYPH_MODIFIER_VERTICAL_A,
+	verticalShield: GlyphModifierStick.GLYPH_MODIFIER_VERTICAL_SHIELD,
+	diagonal: GlyphModifierStick.GLYPH_MODIFIER_DIAGONAL, // a point for each C direction: none, right, up, left, down
+	diagonalB: GlyphModifierStick.GLYPH_MODIFIER_DIAGONAL_B,
+	diagonalA: GlyphModifierStick.GLYPH_MODIFIER_DIAGONAL_A,
+	diagonalShield: GlyphModifierStick.GLYPH_MODIFIER_DIAGONAL_SHIELD,
+	diagonalShieldDown: GlyphModifierStick.GLYPH_MODIFIER_DIAGONAL_SHIELD_DOWN,
 };
 // These have no less specific value to use instead
 export const REQUIRED = [

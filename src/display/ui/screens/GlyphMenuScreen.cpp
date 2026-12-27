@@ -78,15 +78,15 @@ static constexpr const char* kNumberTitles[] = {
     "ModX Side", "ModX Diagonal X", "ModX Diagonal Y", "ModY Side", "ModY Diagonal X", "ModY Diagonal Y",
     "Light Shield", "Mid Shield", "Brightness", "Turbo Speed",
 };
-static constexpr struct { const char* label; size_t offset; Function button; } kStickNumbers[StickNumbers] = {
-    {"ModX Side", offsetof(StickValues, modX) + offsetof(ModifierValues, side), Function::ModX},
-    {"ModX Diag X", offsetof(StickValues, modX) + offsetof(ModifierValues, diagonal), Function::ModX},
-    {"ModX Diag Y", offsetof(StickValues, modX) + offsetof(ModifierValues, diagonal) + 1, Function::ModX},
-    {"ModY Side", offsetof(StickValues, modY) + offsetof(ModifierValues, side), Function::ModY},
-    {"ModY Diag X", offsetof(StickValues, modY) + offsetof(ModifierValues, diagonal), Function::ModY},
-    {"ModY Diag Y", offsetof(StickValues, modY) + offsetof(ModifierValues, diagonal) + 1, Function::ModY},
-    {"Light Shield", offsetof(StickValues, lightShield), Function::LightShield},
-    {"Mid Shield", offsetof(StickValues, midShield), Function::MidShield},
+static constexpr struct { const char* label; uint8_t place; Function button; } kStickNumbers[StickNumbers] = {
+    {"ModX Side", GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_SIDE}, Function::ModX},
+    {"ModX Diag X", GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_DIAGONAL}, Function::ModX},
+    {"ModX Diag Y", GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_DIAGONAL} + 1, Function::ModX},
+    {"ModY Side", GLYPH_STICK_MOD_Y + int{GLYPH_MODIFIER_SIDE}, Function::ModY},
+    {"ModY Diag X", GLYPH_STICK_MOD_Y + int{GLYPH_MODIFIER_DIAGONAL}, Function::ModY},
+    {"ModY Diag Y", GLYPH_STICK_MOD_Y + int{GLYPH_MODIFIER_DIAGONAL} + 1, Function::ModY},
+    {"Light Shield", GLYPH_STICK_LIGHT_SHIELD, Function::LightShield},
+    {"Mid Shield", GLYPH_STICK_MID_SHIELD, Function::MidShield},
 };
 static constexpr int kFullPress = 140; // what a full L or R press sends
 
@@ -118,17 +118,12 @@ void GlyphMenuScreen::navigate(GpioAction action) {
     queued = queued + 1;
 }
 
-static bool hasButton(const GlyphProfile& profile, Function function) {
-    const auto end = profile.buttons.bytes + sizeof(profile.buttons.bytes);
-    return std::find(profile.buttons.bytes, end, static_cast<uint8_t>(function)) != end;
-}
-
 static bool usesAxis(const GlyphProfile& profile, SocdAxis axis) {
     switch (axis) {
-        case LeftStickHorizontal: return hasButton(profile, Function::LeftStickLeft) || hasButton(profile, Function::LeftStickRight);
-        case LeftStickVertical: return hasButton(profile, Function::LeftStickUp) || hasButton(profile, Function::LeftStickDown);
-        case CStickHorizontal: return hasButton(profile, Function::CStickLeft) || hasButton(profile, Function::CStickRight);
-        case CStickVertical: return hasButton(profile, Function::CStickUp) || hasButton(profile, Function::CStickDown);
+        case LeftStickHorizontal: return hasFunction(profile, Function::LeftStickLeft) || hasFunction(profile, Function::LeftStickRight);
+        case LeftStickVertical: return hasFunction(profile, Function::LeftStickUp) || hasFunction(profile, Function::LeftStickDown);
+        case CStickHorizontal: return hasFunction(profile, Function::CStickLeft) || hasFunction(profile, Function::CStickRight);
+        case CStickVertical: return hasFunction(profile, Function::CStickUp) || hasFunction(profile, Function::CStickDown);
         default: return true; // the C buttons can move the D-pad too
     }
 }
@@ -332,13 +327,13 @@ void GlyphMenuScreen::buildRows() {
             break;
         case Page::EditProfile:
             addRuled("Opposite Dirs", Page::OppositeDirs);
-            if (hasButton(current, Function::ModX) || hasButton(current, Function::ModY)) {
+            if (hasFunction(current, Function::ModX) || hasFunction(current, Function::ModY)) {
                 if (usesOfficialSticks(current))
                     addRow("Stick Values", "", Mark::Locked, "Why?", Page::SetByOfficial);
                 else
                     addRuled("Stick Values", Page::StickValues);
             }
-            if (hasButton(current, Function::LightShield) || hasButton(current, Function::MidShield))
+            if (hasFunction(current, Function::LightShield) || hasFunction(current, Function::MidShield))
                 addRuled("Shields", Page::Shields);
             if (current.game == static_cast<uint8_t>(Game::Melee)) {
                 const bool wider = current.wavedash == static_cast<uint8_t>(Wavedash::Wider);
@@ -348,7 +343,7 @@ void GlyphMenuScreen::buildRows() {
                 const bool official = usesOfficialSticks(current);
                 addRow("Stick Set", official ? "Official" : "Ours", Mark::None, official ? "Use Ours" : "Use Official", Page::None);
             }
-            if (hasButton(current, Function::Turbo))
+            if (hasFunction(current, Function::Turbo))
                 addRuled("Turbo", Page::Turbo);
             addPage("Colors", Page::Colors);
             addPage("Reset Profile", Page::ResetProfile);
@@ -365,15 +360,14 @@ void GlyphMenuScreen::buildRows() {
             break;
         case Page::OppositeDirsMode:
             for (const auto& mode : kSocdModes) {
-                const bool dpad = subject == DpadHorizontal || subject == DpadVertical, vertical = subject % 2 == 0;
-                if ((mode.mode != SOCD_AXIS_MODE_UP_PRIORITY || vertical) && (mode.mode != SOCD_AXIS_MODE_OFF || dpad))
+                if (socdModeFits(static_cast<SocdAxis>(subject), mode.mode))
                     addChoice(mode.label, current.socd.bytes[subject] == mode.mode, mode.mode);
             }
             break;
         case Page::StickValues:
         case Page::Shields:
             for (uint8_t i = 0; i < StickNumbers; i++) {
-                if ((i >= LightShieldValue) == (top().page == Page::Shields) && hasButton(current, kStickNumbers[i].button))
+                if ((i >= LightShieldValue) == (top().page == Page::Shields) && hasFunction(current, kStickNumbers[i].button))
                     addRow(kStickNumbers[i].label, number(i), Mark::None, "Change", Page::Number, i);
             }
             break;
@@ -716,13 +710,8 @@ bool GlyphMenuScreen::isUsbNumber(uint8_t which) {
 }
 
 int GlyphMenuScreen::numberValue(uint8_t which) {
-    if (isUsbNumber(which)) {
-        uint16_t value;
-        memcpy(&value, profile().usbSticks.bytes + kStickNumbers[which].offset * sizeof(value), sizeof(value));
-        return value;
-    }
     if (which < StickNumbers)
-        return profile().sticks.bytes[kStickNumbers[which].offset];
+        return stickValue(profile(), isUsbNumber(which) ? StickList::Usb : StickList::GameCube, kStickNumbers[which].place);
     return which == Brightness ? Storage::getInstance().getAnimationOptions().brightness :
         Storage::getInstance().getAddonOptions().turboOptions.shotCount;
 }
@@ -740,10 +729,9 @@ std::string GlyphMenuScreen::number(uint8_t which) {
 
 void GlyphMenuScreen::changeNumber(uint8_t which, int value) {
     if (isUsbNumber(which)) {
-        const uint16_t tilt = value;
-        memcpy(profile().usbSticks.bytes + kStickNumbers[which].offset * sizeof(tilt), &tilt, sizeof(tilt));
+        setStickValue(profile(), StickList::Usb, kStickNumbers[which].place, value);
     } else if (which < StickNumbers) {
-        profile().sticks.bytes[kStickNumbers[which].offset] = std::clamp(value, 1, 127);
+        setStickValue(profile(), StickList::GameCube, kStickNumbers[which].place, std::clamp(value, 1, 127));
     } else if (which == Brightness) {
         AnimationStation& leds = AnimationStation::getInstance();
         const uint8_t steps = std::clamp<int>(value, 0, leds.getBrightnessSteps());

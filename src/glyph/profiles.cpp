@@ -11,6 +11,36 @@ namespace glyph
 namespace
 {
 
+// The web config finds the values by these
+static_assert(offsetof(StickValues, up) == GLYPH_STICK_UP);
+static_assert(offsetof(StickValues, down) == GLYPH_STICK_DOWN);
+static_assert(offsetof(StickValues, left) == GLYPH_STICK_LEFT);
+static_assert(offsetof(StickValues, right) == GLYPH_STICK_RIGHT);
+static_assert(offsetof(StickValues, diagonalUp) == GLYPH_STICK_DIAGONAL_UP);
+static_assert(offsetof(StickValues, diagonalDown) == GLYPH_STICK_DIAGONAL_DOWN);
+static_assert(offsetof(StickValues, diagonalShieldDown) == GLYPH_STICK_DIAGONAL_SHIELD_DOWN);
+static_assert(offsetof(StickValues, modX) == GLYPH_STICK_MOD_X);
+static_assert(offsetof(StickValues, modY) == GLYPH_STICK_MOD_Y);
+static_assert(offsetof(StickValues, cStick) == GLYPH_STICK_C_STICK);
+static_assert(offsetof(StickValues, cStickDiagonal) == GLYPH_STICK_C_STICK_DIAGONAL);
+static_assert(offsetof(StickValues, cStickModX) == GLYPH_STICK_C_STICK_MOD_X);
+static_assert(offsetof(StickValues, lightShield) == GLYPH_STICK_LIGHT_SHIELD);
+static_assert(offsetof(StickValues, midShield) == GLYPH_STICK_MID_SHIELD);
+static_assert(offsetof(StickValues, modXDiagonalShieldB) == GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B);
+static_assert(offsetof(ModifierValues, side) == GLYPH_MODIFIER_SIDE);
+static_assert(offsetof(ModifierValues, sideA) == GLYPH_MODIFIER_SIDE_A);
+static_assert(offsetof(ModifierValues, sideB) == GLYPH_MODIFIER_SIDE_B);
+static_assert(offsetof(ModifierValues, sideShield) == GLYPH_MODIFIER_SIDE_SHIELD);
+static_assert(offsetof(ModifierValues, vertical) == GLYPH_MODIFIER_VERTICAL);
+static_assert(offsetof(ModifierValues, verticalA) == GLYPH_MODIFIER_VERTICAL_A);
+static_assert(offsetof(ModifierValues, verticalShield) == GLYPH_MODIFIER_VERTICAL_SHIELD);
+static_assert(offsetof(ModifierValues, diagonal) == GLYPH_MODIFIER_DIAGONAL);
+static_assert(offsetof(ModifierValues, diagonalB) == GLYPH_MODIFIER_DIAGONAL_B);
+static_assert(offsetof(ModifierValues, diagonalA) == GLYPH_MODIFIER_DIAGONAL_A);
+static_assert(offsetof(ModifierValues, diagonalShield) == GLYPH_MODIFIER_DIAGONAL_SHIELD);
+static_assert(offsetof(ModifierValues, diagonalShieldDown) == GLYPH_MODIFIER_DIAGONAL_SHIELD_DOWN);
+static_assert(sizeof(UsbStickValues) == sizeof(StickValues) * sizeof(uint16_t)); // so a place is the same in both
+
 constexpr uint8_t kMaxStickValue = 127;
 constexpr uint8_t kDigitalTriggerValue = 140; // sent with a full L or R press
 
@@ -471,9 +501,9 @@ void repairProfile(GlyphProfile& profile)
     if (!hasRuleset(profile) || !buttonsFollowRuleset(profile))
         profile.tournament = false;
     setPaletteColor(profile, 0, 0); // so that a button can always go without a color
-    for (uint8_t& mode : profile.socd.bytes) {
-        if (mode > SOCD_AXIS_MODE_UP_PRIORITY)
-            mode = SOCD_AXIS_MODE_NEUTRAL;
+    for (uint8_t axis = 0; axis < SocdAxisCount; axis++) {
+        if (!socdModeFits(static_cast<SocdAxis>(axis), profile.socd.bytes[axis]))
+            profile.socd.bytes[axis] = SOCD_AXIS_MODE_NEUTRAL;
     }
     for (uint8_t& value : profile.sticks.bytes)
         value = std::min(value, kMaxStickValue);
@@ -603,6 +633,80 @@ bool setButtonColor(GlyphProfile& profile, uint8_t button, uint32_t color)
     const uint8_t shift = button % 2 * 4;
     pair = (pair & ~(0xF << shift)) | index << shift;
     return true;
+}
+
+bool hasFunction(const GlyphProfile& profile, Function function)
+{
+    const auto& functions = profile.buttons.bytes;
+    return std::find(std::begin(functions), std::end(functions), static_cast<uint8_t>(function)) != std::end(functions);
+}
+
+uint16_t stickValue(const GlyphProfile& profile, StickList list, uint8_t place)
+{
+    if (list == StickList::GameCube || isShield(place))
+        return profile.sticks.bytes[place];
+    uint16_t value;
+    memcpy(&value, profile.usbSticks.bytes + place * sizeof(value), sizeof(value));
+    return value;
+}
+
+void setStickValue(GlyphProfile& profile, StickList list, uint8_t place, uint16_t value)
+{
+    if (list == StickList::GameCube || isShield(place))
+        profile.sticks.bytes[place] = value;
+    else
+        memcpy(profile.usbSticks.bytes + place * sizeof(value), &value, sizeof(value));
+}
+
+bool socdModeFits(SocdAxis axis, uint8_t mode)
+{
+    const bool vertical = axis % 2 == 0, dpad = axis == DpadVertical || axis == DpadHorizontal;
+    return mode <= SOCD_AXIS_MODE_UP_PRIORITY && (mode != SOCD_AXIS_MODE_UP_PRIORITY || vertical) && (mode != SOCD_AXIS_MODE_OFF || dpad);
+}
+
+const char* invalidField(const GlyphProfile& profile)
+{
+    for (const uint8_t function : profile.buttons.bytes) {
+        if (function >= static_cast<uint8_t>(Function::Count))
+            return "buttons";
+    }
+    for (uint8_t axis = 0; axis < SocdAxisCount; axis++) {
+        if (!socdModeFits(static_cast<SocdAxis>(axis), profile.socd.bytes[axis]))
+            return "socd";
+    }
+    // These have no less specific value to fall back on
+    static constexpr uint8_t needed[] = {GLYPH_STICK_UP, GLYPH_STICK_DOWN, GLYPH_STICK_LEFT, GLYPH_STICK_RIGHT,
+        GLYPH_STICK_C_STICK, GLYPH_STICK_LIGHT_SHIELD, GLYPH_STICK_MID_SHIELD};
+    const auto lacks = [&profile](StickList list) {
+        return std::any_of(std::begin(needed), std::end(needed), [&](uint8_t place) { return stickValue(profile, list, place) == 0; });
+    };
+    for (const uint8_t value : profile.sticks.bytes) {
+        if (value > kMaxStickValue)
+            return "sticks";
+    }
+    if (lacks(StickList::GameCube))
+        return "sticks";
+    if (lacks(StickList::Usb))
+        return "usbSticks";
+    return paletteColor(profile, 0) != 0 ? "palette" : nullptr;
+}
+
+const char* changedFromRuleset(const GlyphProfile& profile)
+{
+    const GlyphProfile genesis = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Melee)));
+    if (memcmp(profile.socd.bytes, genesis.socd.bytes, sizeof(genesis.socd.bytes)) != 0)
+        return "ruleSocd";
+    bool shields = false;
+    for (uint8_t place = 0; place < sizeof(StickValues); place++) {
+        for (const StickList list : {StickList::GameCube, StickList::Usb}) {
+            if (stickValue(profile, list, place) == stickValue(genesis, list, place))
+                continue;
+            if (!isShield(place))
+                return "ruleSticks";
+            shields = true;
+        }
+    }
+    return shields ? "ruleShields" : nullptr;
 }
 
 bool buttonsFollowRuleset(const GlyphProfile& profile)
