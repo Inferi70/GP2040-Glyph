@@ -5,6 +5,8 @@ import Section from '../Components/Section';
 import FormSelect from '../Components/FormSelect';
 import { FormCheck } from 'react-bootstrap';
 import { AddonPropTypes } from '../Pages/AddonsConfigPage';
+import NotOnGlyph from '../Pages/Glyph/NotOnGlyph';
+import useGlyphStore from '../Store/useGlyphStore';
 
 const ON_BOARD_LED_MODES = [
 	{ label: 'Off', value: 0 },
@@ -36,6 +38,7 @@ const OnBoardLed = ({
 	handleCheckbox,
 }: AddonPropTypes) => {
 	const { t } = useTranslation();
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
 
 	return (
 		<Section
@@ -51,7 +54,7 @@ const OnBoardLed = ({
 		>
 			<div
 				id="BoardLedAddonEnabledOptions"
-				hidden={!values.BoardLedAddonEnabled}
+				hidden={isGlyph || !values.BoardLedAddonEnabled}
 			>
 				<FormSelect
 					label={t('AddonsConfig:on-board-led-mode-label')}
@@ -76,12 +79,14 @@ const OnBoardLed = ({
 				id="BoardLedAddonButton"
 				reverse
 				isInvalid={false}
-				checked={Boolean(values.BoardLedAddonEnabled)}
+				disabled={isGlyph}
+				checked={!isGlyph && Boolean(values.BoardLedAddonEnabled)}
 				onChange={(e) => {
 					handleCheckbox('BoardLedAddonEnabled');
 					handleChange(e);
 				}}
 			/>
+			{isGlyph && <NotOnGlyph id="no-board-led" />}
 		</Section>
 	);
 };

@@ -8,7 +8,7 @@
 
 bool BoardLedAddon::available() {
     const OnBoardLedOptions& options = Storage::getInstance().getAddonOptions().onBoardLedOptions;
-    return options.enabled && options.mode != OnBoardLedMode::ON_BOARD_LED_MODE_OFF; // Available only when it's not set to off
+    return isValidPin(BOARD_LED_PIN) && options.enabled && options.mode != OnBoardLedMode::ON_BOARD_LED_MODE_OFF; // Available only when it's not set to off
 }
 
 void BoardLedAddon::setup() {

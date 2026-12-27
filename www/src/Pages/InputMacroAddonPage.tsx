@@ -21,6 +21,8 @@ import omit from 'lodash/omit';
 import { AppContext } from '../Contexts/AppContext';
 import Section from '../Components/Section';
 import WebApi from '../Services/WebApi';
+import useGlyphStore from '../Store/useGlyphStore';
+import NotOnGlyph from './Glyph/NotOnGlyph';
 import {
 	getButtonLabels,
 	BUTTONS,
@@ -241,6 +243,7 @@ const MacroInputComponent = (props) => {
 };
 
 const MacroComponent = (props) => {
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
 	const [activeEditorTab, setActiveEditorTab] = useRememberedTab(
 		`macroEditorTabs-${props.id}`,
 		'editor',
@@ -362,6 +365,8 @@ const MacroComponent = (props) => {
 						label={t('InputMacroAddon:input-macro-macro-uses-buttons')}
 						type="switch"
 						className="form-select-sm"
+						// One from another board's backup can still be turned off
+						disabled={isGlyph && !useMacroTriggerButton}
 						checked={useMacroTriggerButton}
 						onChange={(e) => {
 							setFieldValue(
@@ -371,6 +376,7 @@ const MacroComponent = (props) => {
 						}}
 						isInvalid={false}
 					/>
+					{isGlyph && <NotOnGlyph id="no-macro-trigger" />}
 				</Col>
 				{useMacroTriggerButton == true && (
 					<Row>
@@ -505,6 +511,7 @@ export default function MacrosPage() {
 		'settings',
 	);
 	const { buttonLabels, usedPins } = useContext(AppContext);
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
 	const [saveMessage, setSaveMessage] = useState('');
 
 	const saveSettings = async (values) => {
@@ -691,12 +698,16 @@ export default function MacrosPage() {
 															type="switch"
 															id="InputMacroAddonBoardLed"
 															isInvalid={false}
-															checked={Boolean(values.macroBoardLedEnabled)}
+															disabled={isGlyph}
+															checked={
+																!isGlyph && Boolean(values.macroBoardLedEnabled)
+															}
 															onChange={(e) => {
 																handleCheckbox('macroBoardLedEnabled', values);
 																handleChange(e);
 															}}
 														/>
+														{isGlyph && <NotOnGlyph id="no-board-led" />}
 													</Col>
 												</Row>
 												<hr className="mt-3" />

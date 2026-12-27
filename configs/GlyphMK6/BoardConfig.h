@@ -49,6 +49,8 @@
 #define GPIO_PIN_28 GpioAction::BUTTON_PRESS_MACRO_5
 #define GPIO_PIN_29 GpioAction::BUTTON_PRESS_MACRO_6
 
+#define BOARD_LED_PIN -1 // a Pico's own light is on pin 25, which is a matrix row here
+
 #define TURBO_ENABLED 1
 #define DEFAULT_SOCD_MODE SOCD_MODE_BYPASS // each Profile cleans its own directions
 

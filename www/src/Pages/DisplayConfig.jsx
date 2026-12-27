@@ -12,6 +12,7 @@ import FormSelect from '../Components/FormSelect';
 import Section from '../Components/Section';
 import JsonEditor from '../Components/JsonEditor';
 import WebApi from '../Services/WebApi';
+import useGlyphStore from '../Store/useGlyphStore';
 import { getButtonLabels } from '../Data/Buttons';
 import { useRememberedTab } from '../Hooks/useRememberedTab';
 import { ButtonLayout, ButtonLayoutRight } from '@proto/enums';
@@ -324,6 +325,7 @@ const CustomLayoutCodeEditor = ({
 };
 
 export default function DisplayConfigPage() {
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
 	const [loadingValues, setLoadingValues] = useState(true);
 	const [values, setValues] = useState(defaultValues);
 
@@ -534,6 +536,8 @@ export default function DisplayConfigPage() {
 									<Tab
 										key="displayLayoutOptions"
 										eventKey="displayLayoutOptions"
+										// The Glyph's screen has a layout of its own, and uses none of these
+										tabClassName={isGlyph ? 'd-none' : ''}
 										title={t('DisplayConfig:section.layout-header')}
 									>
 										<h1>{t('DisplayConfig:section.button-layout-header')}</h1>

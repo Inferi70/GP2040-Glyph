@@ -555,4 +555,8 @@ export default {
 		'Passing these checks does not make the Glyph officially approved. Ask the organizers.',
 	'hotkey-settings-sub-header':
 		'With the <strong>Fn</strong> switch on, a hotkey also needs the Fn button. Give a button that function in your <link_glyph>Profile</link_glyph>, under Button Layout. Choose <strong>None</strong> in a list to leave a button out. Next, Previous and Load Profile switch the Profiles of your Glyph, in the order of its menu. For these, choose buttons that every Profile has: both Rivals Profiles have no D-pad left and right. Hotkeys do nothing while Tournament is on, so leave such a Profile with the menu.',
+	'no-board-led':
+		'Not available on the Glyph. This light uses pin 25, which the Glyph needs to read its buttons.',
+	'no-macro-trigger':
+		'Not available on the Glyph. Give a button the function Macro 1 to 6 instead, under Button Layout.',
 };
