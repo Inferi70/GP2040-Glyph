@@ -170,8 +170,9 @@ bool DisplayAddon::isDisplayPowerOff()
             setDisplayPower(0);
         return true;
     } else {
-        // Asleep it stays off, instead of going on and off in every pass
-        if (!displayIsPowerOn && !(displaySaverTimeout && displaySaverTimer <= 0))
+        // Asleep it stays off, instead of going on and off in every pass. The other screen savers need it on.
+        const bool asleep = displaySaverMode == DisplaySaverMode::DISPLAY_SAVER_DISPLAY_OFF && displaySaverTimeout && displaySaverTimer <= 0;
+        if (!displayIsPowerOn && !asleep)
             setDisplayPower(1);
     }
 
