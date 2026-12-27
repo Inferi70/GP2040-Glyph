@@ -18,6 +18,7 @@ import { AppContext } from '../Contexts/AppContext';
 import { hexToInt } from '../Services/Utilities';
 
 import WebApi from '../Services/WebApi';
+import useGlyphStore from '../Store/useGlyphStore';
 import Analog, { analogScheme, analogState } from '../Addons/Analog';
 import Analog1256, {
 	analog1256Scheme,
@@ -236,6 +237,9 @@ export default function AddonsConfigPage() {
 	const [storedData, setStoredData] = useState({});
 
 	const { t } = useTranslation();
+	// The Glyph has no such triggers, and does not save their settings
+	const isGlyph = useGlyphStore((state) => state.isGlyph);
+	const addons = ADDONS.filter((Addon) => !isGlyph || Addon !== HETrigger);
 
 	useEffect(() => {
 		updatePeripherals();
@@ -276,7 +280,7 @@ export default function AddonsConfigPage() {
 				<Form noValidate onSubmit={handleSubmit}>
 					<h1>{t('AddonsConfig:header-text')}</h1>
 					<p>{t('AddonsConfig:sub-header-text')}</p>
-					{ADDONS.map((Addon, index) => (
+					{addons.map((Addon, index) => (
 						<Addon
 							key={`addon-${index}`}
 							values={values}

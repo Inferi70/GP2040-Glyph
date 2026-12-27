@@ -2510,8 +2510,8 @@ struct ConfigFooter
 static const uint32_t FOOTER_MAGIC = 0xd2f1e365;
 
 // Verify that the maximum size of the serialized Config object fits into the allocated flash block.
-// The parts for hardware that the board does not have stay empty, so they don't count: the Glyph has
-// no Hall-effect triggers, and other boards have no Glyph Profiles. save() writes nothing if it ever doesn't fit.
+// The parts for hardware that the board does not have don't count: save() leaves the Hall-effect triggers out on
+// the Glyph, and other boards have no Glyph Profiles. save() writes nothing if it ever doesn't fit.
 #if defined(Config_size)
     #if GLYPH_MATRIX_INPUT_ENABLED
         static constexpr size_t UNUSED_CONFIG_SIZE = HETriggerOptions_size;
@@ -2705,6 +2705,9 @@ bool ConfigUtils::save(Config& config)
     // If we didn't do this we would have to remember to set the has_XXX flag manually whenever we change a field from
     // its default value.
     setHasFlags(Config_fields, &config);
+#if GLYPH_MATRIX_INPUT_ENABLED
+    config.addonOptions.has_heTriggerOptions = false; // the space is for its Profiles, see UNUSED_CONFIG_SIZE
+#endif
 
     // An LED preview runs on the test profile; save the user's profile instead
     AnimationStation& animStation = AnimationStation::getInstance();
@@ -2714,8 +2717,8 @@ bool ConfigUtils::save(Config& config)
 
     const bool wasWaiting = EEPROM.cancel();
 
-    // Encode the data directly into the cache of FlashPROM
-    pb_ostream_t outputStream = pb_ostream_from_buffer(EEPROM.writeCache, EEPROM_SIZE_BYTES - sizeof(ConfigFooter));
+    // Encode the data directly into the cache of FlashPROM, whose number overwrites the first bytes
+    pb_ostream_t outputStream = pb_ostream_from_buffer(EEPROM.writeCache, EEPROM_SIZE_BYTES - EEPROM_NUMBER_BYTES - sizeof(ConfigFooter));
     const bool encoded = pb_encode(&outputStream, Config_fields, &config);
     config.animationOptions.baseProfileIndex = activeProfileIndex;
     if (!encoded)
