@@ -100,7 +100,7 @@ class GPGFX_TinySSD1306 : public GPGFX_DisplayBase {
         uint8_t frameBuffer[MAX_SCREEN_SIZE];
         uint8_t lastFrameBuffer[MAX_SCREEN_SIZE];
         bool lastFrameValid = false;
-        uint32_t lastTransferUs = 0;
+        uint32_t transferUs = UINT32_MAX;
         uint8_t framePage = 0;
 
         uint8_t screenType;

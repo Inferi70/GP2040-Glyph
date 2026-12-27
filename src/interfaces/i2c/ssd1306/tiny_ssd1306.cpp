@@ -4,7 +4,7 @@
 
 void GPGFX_TinySSD1306::init(GPGFX_DisplayTypeOptions options) {
     lastFrameValid = false;
-    lastTransferUs = 0;
+    transferUs = UINT32_MAX;
     _options.displayType = options.displayType;
     _options.i2c = options.i2c;
     _options.spi = options.spi;
@@ -598,8 +598,8 @@ bool GPGFX_TinySSD1306::sendData(uint8_t* data, uint16_t length) {
 void GPGFX_TinySSD1306::drawBuffer(uint8_t* pBuffer) {
     if (pBuffer == NULL) pBuffer = frameBuffer;
     if (lastFrameValid && memcmp(pBuffer, lastFrameBuffer, MAX_SCREEN_SIZE) == 0) {
-        // Yield for the previous successful transfer time instead of resending an unchanged frame.
-        sleep_us(lastTransferUs);
+        // Yield for the shortest successful transfer time instead of resending an unchanged frame.
+        sleep_us(transferUs);
         return;
     }
     const uint32_t startedUs = time_us_32();
@@ -632,7 +632,8 @@ void GPGFX_TinySSD1306::drawBuffer(uint8_t* pBuffer) {
     }
 
     lastFrameValid = true;
-    lastTransferUs = time_us_32() - startedUs;
+    // A settings save during a transfer stops this core for about 0.4 s, which is not part of it
+    transferUs = std::min<uint32_t>(transferUs, time_us_32() - startedUs);
 
 	if (framePage < MAX_SCREEN_HEIGHT/8) {
 		framePage++;
