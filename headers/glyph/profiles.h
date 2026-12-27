@@ -10,39 +10,59 @@
 // Turns pressed Glyph buttons into a controller state, using the values of a
 // Profile. No hardware calls, so it also runs in the PC tests.
 //
-// The enums and StickValues are saved in GlyphProfile: only add at the end.
+// The enums and StickValues are saved in GlyphProfile: only add at the end. The enums with values from
+// proto/enums.proto are in there for the web config.
 namespace glyph
 {
 
 // Physical buttons, named as on the official Glyph layout.
 enum Button : uint8_t {
-    LF1, LF2, LF3, LF4, LF5, LF6, LF7, LF8,
-    RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF9, RF10, RF11, RF12, RF13, RF14, RF15, RF16,
-    LT1, LT2, LT3, LT4, LT5, LT6,
-    RT1, RT2, RT3, RT4, RT5,
-    MB1, MB2, MB3, MB4, MB5, MB6, MB7,
-    ButtonCount,
+    LF1 = GLYPH_BUTTON_LF1, LF2 = GLYPH_BUTTON_LF2, LF3 = GLYPH_BUTTON_LF3, LF4 = GLYPH_BUTTON_LF4,
+    LF5 = GLYPH_BUTTON_LF5, LF6 = GLYPH_BUTTON_LF6, LF7 = GLYPH_BUTTON_LF7, LF8 = GLYPH_BUTTON_LF8,
+    RF1 = GLYPH_BUTTON_RF1, RF2 = GLYPH_BUTTON_RF2, RF3 = GLYPH_BUTTON_RF3, RF4 = GLYPH_BUTTON_RF4,
+    RF5 = GLYPH_BUTTON_RF5, RF6 = GLYPH_BUTTON_RF6, RF7 = GLYPH_BUTTON_RF7, RF8 = GLYPH_BUTTON_RF8,
+    RF9 = GLYPH_BUTTON_RF9, RF10 = GLYPH_BUTTON_RF10, RF11 = GLYPH_BUTTON_RF11, RF12 = GLYPH_BUTTON_RF12,
+    RF13 = GLYPH_BUTTON_RF13, RF14 = GLYPH_BUTTON_RF14, RF15 = GLYPH_BUTTON_RF15, RF16 = GLYPH_BUTTON_RF16,
+    LT1 = GLYPH_BUTTON_LT1, LT2 = GLYPH_BUTTON_LT2, LT3 = GLYPH_BUTTON_LT3, LT4 = GLYPH_BUTTON_LT4,
+    LT5 = GLYPH_BUTTON_LT5, LT6 = GLYPH_BUTTON_LT6, RT1 = GLYPH_BUTTON_RT1, RT2 = GLYPH_BUTTON_RT2,
+    RT3 = GLYPH_BUTTON_RT3, RT4 = GLYPH_BUTTON_RT4, RT5 = GLYPH_BUTTON_RT5, MB1 = GLYPH_BUTTON_MB1,
+    MB2 = GLYPH_BUTTON_MB2, MB3 = GLYPH_BUTTON_MB3, MB4 = GLYPH_BUTTON_MB4, MB5 = GLYPH_BUTTON_MB5,
+    MB6 = GLYPH_BUTTON_MB6, MB7 = GLYPH_BUTTON_MB7,
+    ButtonCount = _GlyphButton_ARRAYSIZE,
 };
 
 constexpr uint64_t buttonMask(Button button) { return uint64_t{1} << button; }
 
-// What a button does. B1 to E12 are upstream's gamepad buttons in mask order.
+// What a button does. B1 to E12 are upstream's gamepad buttons in mask order, Turbo and the macros its add-ons.
 enum class Function : uint8_t {
-    None,
-    B1, B2, B3, B4, L1, R1, L2, R2, S1, S2, L3, R3, A1, A2, A3, A4,
-    E1, E2, E3, E4, E5, E6, E7, E8, E9, E10, E11, E12,
-    DpadUp, DpadDown, DpadLeft, DpadRight,
-    LeftStickUp, LeftStickDown, LeftStickLeft, LeftStickRight,
-    CStickUp, CStickDown, CStickLeft, CStickRight,
-    ModX, ModY,
-    LightShield, MidShield,
-    Fn,
-    Turbo, Macro1, Macro2, Macro3, Macro4, Macro5, Macro6, // upstream's add-ons
-    Count,
+    None = GLYPH_FUNCTION_NONE, B1 = GLYPH_FUNCTION_B1, B2 = GLYPH_FUNCTION_B2,
+    B3 = GLYPH_FUNCTION_B3, B4 = GLYPH_FUNCTION_B4, L1 = GLYPH_FUNCTION_L1,
+    R1 = GLYPH_FUNCTION_R1, L2 = GLYPH_FUNCTION_L2, R2 = GLYPH_FUNCTION_R2,
+    S1 = GLYPH_FUNCTION_S1, S2 = GLYPH_FUNCTION_S2, L3 = GLYPH_FUNCTION_L3,
+    R3 = GLYPH_FUNCTION_R3, A1 = GLYPH_FUNCTION_A1, A2 = GLYPH_FUNCTION_A2,
+    A3 = GLYPH_FUNCTION_A3, A4 = GLYPH_FUNCTION_A4, E1 = GLYPH_FUNCTION_E1,
+    E2 = GLYPH_FUNCTION_E2, E3 = GLYPH_FUNCTION_E3, E4 = GLYPH_FUNCTION_E4,
+    E5 = GLYPH_FUNCTION_E5, E6 = GLYPH_FUNCTION_E6, E7 = GLYPH_FUNCTION_E7,
+    E8 = GLYPH_FUNCTION_E8, E9 = GLYPH_FUNCTION_E9, E10 = GLYPH_FUNCTION_E10,
+    E11 = GLYPH_FUNCTION_E11, E12 = GLYPH_FUNCTION_E12, DpadUp = GLYPH_FUNCTION_DPAD_UP,
+    DpadDown = GLYPH_FUNCTION_DPAD_DOWN, DpadLeft = GLYPH_FUNCTION_DPAD_LEFT, DpadRight = GLYPH_FUNCTION_DPAD_RIGHT,
+    LeftStickUp = GLYPH_FUNCTION_LEFT_STICK_UP, LeftStickDown = GLYPH_FUNCTION_LEFT_STICK_DOWN, LeftStickLeft = GLYPH_FUNCTION_LEFT_STICK_LEFT,
+    LeftStickRight = GLYPH_FUNCTION_LEFT_STICK_RIGHT, CStickUp = GLYPH_FUNCTION_C_STICK_UP, CStickDown = GLYPH_FUNCTION_C_STICK_DOWN,
+    CStickLeft = GLYPH_FUNCTION_C_STICK_LEFT, CStickRight = GLYPH_FUNCTION_C_STICK_RIGHT, ModX = GLYPH_FUNCTION_MOD_X,
+    ModY = GLYPH_FUNCTION_MOD_Y, LightShield = GLYPH_FUNCTION_LIGHT_SHIELD, MidShield = GLYPH_FUNCTION_MID_SHIELD,
+    Fn = GLYPH_FUNCTION_FN, Turbo = GLYPH_FUNCTION_TURBO, Macro1 = GLYPH_FUNCTION_MACRO_1,
+    Macro2 = GLYPH_FUNCTION_MACRO_2, Macro3 = GLYPH_FUNCTION_MACRO_3, Macro4 = GLYPH_FUNCTION_MACRO_4,
+    Macro5 = GLYPH_FUNCTION_MACRO_5, Macro6 = GLYPH_FUNCTION_MACRO_6,
+    Count = _GlyphFunction_ARRAYSIZE,
 };
 
 // Selects behavior that is not a stick value.
-enum class Game : uint8_t { Melee, ProjectM, Ultimate, Rivals, Rivals2, Smash64, Fgc, Count };
+enum class Game : uint8_t {
+    Melee = GLYPH_GAME_MELEE, ProjectM = GLYPH_GAME_PROJECT_M, Ultimate = GLYPH_GAME_ULTIMATE,
+    Rivals = GLYPH_GAME_RIVALS, Rivals2 = GLYPH_GAME_RIVALS_2, Smash64 = GLYPH_GAME_SMASH_64,
+    Fgc = GLYPH_GAME_FGC,
+    Count = _GlyphGame_ARRAYSIZE,
+};
 
 // CarVac's two Melee releases, which differ only in the ModX airdodge angle.
 // Legacy is the angle in StickValues; Wider replaces it.
@@ -54,10 +74,10 @@ enum class Rivals2Sticks : uint8_t { Ours, Official, Count };
 
 // Opposite directions are cleaned separately for each of these.
 enum SocdAxis : uint8_t {
-    DpadVertical, DpadHorizontal,
-    LeftStickVertical, LeftStickHorizontal,
-    CStickVertical, CStickHorizontal,
-    SocdAxisCount,
+    DpadVertical = GLYPH_SOCD_AXIS_DPAD_VERTICAL, DpadHorizontal = GLYPH_SOCD_AXIS_DPAD_HORIZONTAL,
+    LeftStickVertical = GLYPH_SOCD_AXIS_LEFT_STICK_VERTICAL, LeftStickHorizontal = GLYPH_SOCD_AXIS_LEFT_STICK_HORIZONTAL,
+    CStickVertical = GLYPH_SOCD_AXIS_C_STICK_VERTICAL, CStickHorizontal = GLYPH_SOCD_AXIS_C_STICK_HORIZONTAL,
+    SocdAxisCount = _GlyphSocdAxis_ARRAYSIZE,
 };
 
 // Index into the diagonals that change with the C-stick direction.

@@ -13,6 +13,7 @@ import {
 	CONTROLLERS,
 	FUNCTION_GROUPS,
 	FUNCTION_SIGNS,
+	GAMES,
 	GAMECUBE_FULL,
 	GlyphProfile,
 	GlyphSettings,
@@ -106,8 +107,6 @@ const LabelWithHelp = ({ id, text }: { id: string; text: string }) => (
 		{text} <Help id={id} />
 	</div>
 );
-
-const GAMES = [0, 1, 2, 3, 4, 5, 6];
 
 const isGoodName = (name: string) => /^(?=.*[!-~])[ -~]{1,16}$/.test(name);
 

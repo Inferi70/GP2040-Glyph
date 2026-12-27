@@ -1,4 +1,13 @@
-import { GlyphModifierStick, GlyphStick, InputMode } from '@proto/enums';
+import {
+	GlyphButton,
+	GlyphFunction,
+	GlyphGame,
+	GlyphModifierStick,
+	GlyphSocdAxis,
+	GlyphStick,
+	InputMode,
+	SOCDAxisMode,
+} from '@proto/enums';
 
 import { BUTTONS as UPSTREAM } from '../../Data/Buttons';
 import { INPUT_MODE_OPTIONS } from '../../Data/InputBootModes';
@@ -7,8 +16,8 @@ import {
 	SWITCH_PRO_CONTROLLER_TYPES,
 } from '../SettingsPage';
 
-// Everything here must match headers/glyph/profiles.h. The names of the
-// functions, games and so on are in Locales/en/Glyph.jsx, in the same order.
+// The numbers of the buttons, functions, games and so on are in proto/enums.proto,
+// which the firmware uses too. Their names are in Locales/en/Glyph.jsx, in that order.
 
 export type GlyphProfile = {
 	name: string;
@@ -35,20 +44,21 @@ export type GlyphSettings = {
 
 export const MAX_PROFILES = 20;
 export const NAME_LENGTH = 16;
-export const MELEE = 0;
-export const RIVALS2 = 4;
+export const MELEE = GlyphGame.GLYPH_GAME_MELEE;
+export const RIVALS2 = GlyphGame.GLYPH_GAME_RIVALS_2;
 
 const count = (length: number, name: (i: number) => string) =>
 	Array.from({ length }, (_, i) => name(i + 1));
 
-export const BUTTONS = [
-	...count(8, (i) => `LF${i}`),
-	...count(16, (i) => `RF${i}`),
-	...count(6, (i) => `LT${i}`),
-	...count(5, (i) => `RT${i}`),
-	...count(7, (i) => `MB${i}`),
-];
-export const MB1 = BUTTONS.indexOf('MB1'); // the last one with a light
+// The names in an enum of proto/enums.proto, in the order of their numbers
+const namesOf = (values: object, prefix: string) =>
+	Object.keys(values)
+		.filter((name) => name.startsWith(prefix))
+		.map((name) => name.slice(prefix.length));
+
+export const GAMES = namesOf(GlyphGame, 'GLYPH_GAME_').map((_, game) => game);
+export const BUTTONS = namesOf(GlyphButton, 'GLYPH_BUTTON_');
+export const MB1 = GlyphButton.GLYPH_BUTTON_MB1; // the last one with a light
 
 // Center of each button in the order of BUTTONS, on a picture 128 wide.
 // Measured on a photo of a Glyph. The emulator's window reads them from here.
@@ -97,17 +107,77 @@ export const SPOTS = [
 	[66, 4], // prettier-ignore
 ];
 
-export const FN = 45;
-export const TURBO = 46;
+export const FN = GlyphFunction.GLYPH_FUNCTION_FN;
+export const TURBO = GlyphFunction.GLYPH_FUNCTION_TURBO;
 export const FUNCTION_GROUPS = {
-	buttons: [1, 2, 3, 4, 5, 6, 7, 8, 10, 9, 13, 14],
-	leftStick: [33, 34, 35, 36],
-	cStick: [37, 38, 39, 40],
-	dpad: [29, 30, 31, 32],
-	modifiers: [41, 42],
-	shields: [43, 44],
-	addons: [46, 47, 48, 49, 50, 51, 52],
-	more: [11, 12, 15, 16, 45, ...count(12, () => '').map((_, i) => 17 + i)],
+	buttons: [
+		GlyphFunction.GLYPH_FUNCTION_B1,
+		GlyphFunction.GLYPH_FUNCTION_B2,
+		GlyphFunction.GLYPH_FUNCTION_B3,
+		GlyphFunction.GLYPH_FUNCTION_B4,
+		GlyphFunction.GLYPH_FUNCTION_L1,
+		GlyphFunction.GLYPH_FUNCTION_R1,
+		GlyphFunction.GLYPH_FUNCTION_L2,
+		GlyphFunction.GLYPH_FUNCTION_R2,
+		GlyphFunction.GLYPH_FUNCTION_S2,
+		GlyphFunction.GLYPH_FUNCTION_S1,
+		GlyphFunction.GLYPH_FUNCTION_A1,
+		GlyphFunction.GLYPH_FUNCTION_A2,
+	],
+	leftStick: [
+		GlyphFunction.GLYPH_FUNCTION_LEFT_STICK_UP,
+		GlyphFunction.GLYPH_FUNCTION_LEFT_STICK_DOWN,
+		GlyphFunction.GLYPH_FUNCTION_LEFT_STICK_LEFT,
+		GlyphFunction.GLYPH_FUNCTION_LEFT_STICK_RIGHT,
+	],
+	cStick: [
+		GlyphFunction.GLYPH_FUNCTION_C_STICK_UP,
+		GlyphFunction.GLYPH_FUNCTION_C_STICK_DOWN,
+		GlyphFunction.GLYPH_FUNCTION_C_STICK_LEFT,
+		GlyphFunction.GLYPH_FUNCTION_C_STICK_RIGHT,
+	],
+	dpad: [
+		GlyphFunction.GLYPH_FUNCTION_DPAD_UP,
+		GlyphFunction.GLYPH_FUNCTION_DPAD_DOWN,
+		GlyphFunction.GLYPH_FUNCTION_DPAD_LEFT,
+		GlyphFunction.GLYPH_FUNCTION_DPAD_RIGHT,
+	],
+	modifiers: [
+		GlyphFunction.GLYPH_FUNCTION_MOD_X,
+		GlyphFunction.GLYPH_FUNCTION_MOD_Y,
+	],
+	shields: [
+		GlyphFunction.GLYPH_FUNCTION_LIGHT_SHIELD,
+		GlyphFunction.GLYPH_FUNCTION_MID_SHIELD,
+	],
+	addons: [
+		GlyphFunction.GLYPH_FUNCTION_TURBO,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_1,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_2,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_3,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_4,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_5,
+		GlyphFunction.GLYPH_FUNCTION_MACRO_6,
+	],
+	more: [
+		GlyphFunction.GLYPH_FUNCTION_L3,
+		GlyphFunction.GLYPH_FUNCTION_R3,
+		GlyphFunction.GLYPH_FUNCTION_A3,
+		GlyphFunction.GLYPH_FUNCTION_A4,
+		GlyphFunction.GLYPH_FUNCTION_FN,
+		GlyphFunction.GLYPH_FUNCTION_E1,
+		GlyphFunction.GLYPH_FUNCTION_E2,
+		GlyphFunction.GLYPH_FUNCTION_E3,
+		GlyphFunction.GLYPH_FUNCTION_E4,
+		GlyphFunction.GLYPH_FUNCTION_E5,
+		GlyphFunction.GLYPH_FUNCTION_E6,
+		GlyphFunction.GLYPH_FUNCTION_E7,
+		GlyphFunction.GLYPH_FUNCTION_E8,
+		GlyphFunction.GLYPH_FUNCTION_E9,
+		GlyphFunction.GLYPH_FUNCTION_E10,
+		GlyphFunction.GLYPH_FUNCTION_E11,
+		GlyphFunction.GLYPH_FUNCTION_E12,
+	],
 };
 
 // Drawn on the buttons of the picture
@@ -274,11 +344,34 @@ export const OFFICIAL_Z = {
 	[STICK.modY]: GlyphStick.GLYPH_STICK_OFFICIAL_MOD_Y_Z,
 };
 
-// SocdAxis and SOCDAxisMode, in the order of the Glyph's menu
-export const AXES = [3, 2, 5, 4, 1, 0];
-export const SOCD_MODES = [0, 1, 2, 4, 3];
-export const socdModeFits = (axis: number, mode: number) =>
-	(mode !== 4 || axis % 2 === 0) && (mode !== 3 || axis < 2);
+// In the order of the Glyph's menu
+export const AXES = [
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_LEFT_STICK_HORIZONTAL,
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_LEFT_STICK_VERTICAL,
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_C_STICK_HORIZONTAL,
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_C_STICK_VERTICAL,
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_DPAD_HORIZONTAL,
+	GlyphSocdAxis.GLYPH_SOCD_AXIS_DPAD_VERTICAL,
+];
+export const SOCD_MODES = [
+	SOCDAxisMode.SOCD_AXIS_MODE_NEUTRAL,
+	SOCDAxisMode.SOCD_AXIS_MODE_LAST_WIN,
+	SOCDAxisMode.SOCD_AXIS_MODE_FIRST_WIN,
+	SOCDAxisMode.SOCD_AXIS_MODE_UP_PRIORITY,
+	SOCDAxisMode.SOCD_AXIS_MODE_OFF,
+];
+export const socdModeFits = (axis: GlyphSocdAxis, mode: SOCDAxisMode) =>
+	(mode !== SOCDAxisMode.SOCD_AXIS_MODE_UP_PRIORITY ||
+		[
+			GlyphSocdAxis.GLYPH_SOCD_AXIS_DPAD_VERTICAL,
+			GlyphSocdAxis.GLYPH_SOCD_AXIS_LEFT_STICK_VERTICAL,
+			GlyphSocdAxis.GLYPH_SOCD_AXIS_C_STICK_VERTICAL,
+		].includes(axis)) &&
+	(mode !== SOCDAxisMode.SOCD_AXIS_MODE_OFF ||
+		[
+			GlyphSocdAxis.GLYPH_SOCD_AXIS_DPAD_VERTICAL,
+			GlyphSocdAxis.GLYPH_SOCD_AXIS_DPAD_HORIZONTAL,
+		].includes(axis));
 
 export const NO_PLUG = InputMode.INPUT_MODE_CONFIG;
 
@@ -354,12 +447,11 @@ export const defaultsFor = (
 	return { ...structuredClone(source), name, lastInputMode, lastInputType };
 };
 
-// The first 28 functions are upstream's gamepad buttons
-const GAMEPAD = [
-	...['B1', 'B2', 'B3', 'B4', 'L1', 'R1', 'L2', 'R2', 'S1', 'S2'],
-	...['L3', 'R3', 'A1', 'A2', 'A3', 'A4'],
-	...count(12, (i) => `E${i}`),
-];
+// The functions that are upstream's gamepad buttons
+const GAMEPAD = namesOf(GlyphFunction, 'GLYPH_FUNCTION_').slice(
+	GlyphFunction.GLYPH_FUNCTION_B1,
+	GlyphFunction.GLYPH_FUNCTION_E12 + 1,
+);
 type Names = Record<string, string>;
 // packReport() in src/drivers/gamecube/gamecube_protocol.cpp
 const GAMECUBE: Names = {
