@@ -60,6 +60,7 @@ add_test(NAME stick_output COMMAND stick_output_test)
 
 add_executable(web_test web_test.cpp)
 target_link_libraries(web_test glyph ArduinoJson)
+target_compile_definitions(web_test PRIVATE REPO="${REPO}")
 add_test(NAME web COMMAND web_test)
 add_executable(web_dev web_dev.cpp) # for the web config's development server
 target_link_libraries(web_dev glyph)

@@ -88,7 +88,6 @@ static constexpr struct { const char* label; uint8_t place; Function button; } k
     {"Light Shield", GLYPH_STICK_LIGHT_SHIELD, Function::LightShield},
     {"Mid Shield", GLYPH_STICK_MID_SHIELD, Function::MidShield},
 };
-static constexpr int kFullPress = 140; // what a full L or R press sends
 
 // Stick values for USB are shown and changed in tenths of a percent
 static int tenthsOf(int tilt) { return (tilt * 1000 + FullTilt / 2) / FullTilt; }
@@ -104,8 +103,6 @@ static constexpr struct { const char* label; uint32_t color; } kColors[] = {
 static constexpr uint8_t kPaletteStart = std::size(kColors), kAnimation = kPaletteStart + PaletteColors;
 // These work the Colors page
 static constexpr uint64_t kMenuButtons = buttonMask(MB1) | buttonMask(MB2) | buttonMask(MB3) | buttonMask(MB4);
-
-static constexpr int kTurboMin = 2, kTurboMax = 30; // as in turbo.cpp
 
 // Filled by one core and emptied by the other
 static volatile GpioAction queue[8];
@@ -745,7 +742,7 @@ void GlyphMenuScreen::changeNumber(uint8_t which, int value) {
         Storage::getInstance().getAnimationOptions().brightness = steps;
         leds.SetBrightnessStepValue(steps);
     } else {
-        Storage::getInstance().getAddonOptions().turboOptions.shotCount = std::clamp(value, kTurboMin, kTurboMax);
+        Storage::getInstance().getAddonOptions().turboOptions.shotCount = std::clamp(value, TurboMin, TurboMax);
     }
 }
 
@@ -1058,7 +1055,7 @@ void GlyphMenuScreen::drawNumber() {
             for (int i = 0; i < value; i++)
                 fill(15 + i * 98 / steps, 44, 98 / steps - 1, 4);
         } else {
-            fill(15, 44, 98 * value / (which == TurboSpeed ? kTurboMax : kFullPress), 4);
+            fill(15, 44, 98 * value / (which == TurboSpeed ? TurboMax : FullPress), 4);
         }
     }
     drawKeys(icons::kKeyBack, icons::kKeyMinus, icons::kKeyPlus, icons::kKeyOk, "Keep");

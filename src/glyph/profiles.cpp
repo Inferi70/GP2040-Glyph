@@ -42,7 +42,6 @@ static_assert(offsetof(ModifierValues, diagonalShieldDown) == GLYPH_MODIFIER_DIA
 static_assert(sizeof(UsbStickValues) == sizeof(StickValues) * sizeof(uint16_t)); // so a place is the same in both
 
 constexpr uint8_t kMaxStickValue = 127;
-constexpr uint8_t kDigitalTriggerValue = 140; // sent with a full L or R press
 
 using F = Function;
 using Point = PointOf<uint8_t>;
@@ -904,8 +903,8 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed, S
     // Triggers
     if (on(F::LightShield)) output.rightTrigger = lightShield;
     if (on(F::MidShield)) output.rightTrigger = std::max(output.rightTrigger, midShield);
-    if (on(F::L2)) output.leftTrigger = kDigitalTriggerValue;
-    if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
+    if (on(F::L2)) output.leftTrigger = FullPress;
+    if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, FullPress);
 
     return output;
 }

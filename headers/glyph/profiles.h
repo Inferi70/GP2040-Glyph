@@ -131,6 +131,9 @@ constexpr uint16_t tiltOf(uint8_t value) { return (value * 65535u + 63) / 127; }
 constexpr uint8_t PaletteColors = 16; // a black color leaves the button to the LED animation
 constexpr uint32_t DefaultColor = 0x22D3EE;
 
+constexpr uint8_t FullPress = 140; // sent with a full L or R press
+constexpr int TurboMin = 2, TurboMax = 30; // upstream's TURBO_SHOT_MIN and TURBO_SHOT_MAX, which only turbo.cpp can see
+
 static_assert(sizeof(GlyphProfile::buttons.bytes) == ButtonCount);
 static_assert(sizeof(GlyphProfile::socd.bytes) == SocdAxisCount);
 static_assert(sizeof(GlyphProfile::sticks.bytes) == sizeof(StickValues));

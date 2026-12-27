@@ -108,7 +108,8 @@ const LabelWithHelp = ({ id, text }: { id: string; text: string }) => (
 	</div>
 );
 
-const isGoodName = (name: string) => /^(?=.*[!-~])[ -~]{1,16}$/.test(name);
+const isGoodName = (name: string) =>
+	name.length <= NAME_LENGTH && /^(?=.*[!-~])[ -~]+$/.test(name);
 
 export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 	const t = useText();

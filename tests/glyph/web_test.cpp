@@ -9,6 +9,8 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 
@@ -291,6 +293,22 @@ static void testConsoles()
     CHECK(json.find("\"wider\":[[39,54],[40,25],[83,72],[84,34]]}") != std::string::npos);
 }
 
+static bool says(const char* path, const std::string& line)
+{
+    std::ifstream file(std::string(REPO) + path);
+    const std::string source{std::istreambuf_iterator<char>(file), {}};
+    return source.find("\n" + line + "\n") != std::string::npos;
+}
+
+// Numbers that exist twice, because one side cannot see the other's
+static void testCopies()
+{
+    CHECK(says("/www/src/Pages/Glyph/data.ts", "export const MAX_PROFILES = " + std::to_string(std::size(GlyphOptions{}.profiles)) + ";"));
+    CHECK(says("/www/src/Pages/Glyph/data.ts", "export const NAME_LENGTH = " + std::to_string(sizeof(GlyphProfile::name) - 1) + ";"));
+    CHECK(says("/src/addons/turbo.cpp", "#define TURBO_SHOT_MIN " + std::to_string(TurboMin)));
+    CHECK(says("/src/addons/turbo.cpp", "#define TURBO_SHOT_MAX " + std::to_string(TurboMax)));
+}
+
 int main()
 {
     testRoundTrip();
@@ -299,6 +317,7 @@ int main()
     testWrongValues();
     testTournament();
     testConsoles();
+    testCopies();
     printf("%d failures\n", failures);
     return failures != 0;
 }
