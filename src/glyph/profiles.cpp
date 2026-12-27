@@ -508,9 +508,11 @@ void repairProfile(GlyphProfile& profile)
     for (uint8_t& value : profile.sticks.bytes)
         value = std::min(value, kMaxStickValue);
     if (!profile.has_usbSticks || profile.usbSticks.size != sizeof(profile.usbSticks.bytes)) { // saved before there were all of them
-        GlyphProfile converted = profile;
-        convertToUsb(converted);
-        repairBytes(profile.has_usbSticks, profile.usbSticks, converted.usbSticks, sizeof(uint16_t));
+        const auto saved = profile.usbSticks; // not a copy of the whole Profile: the stack is deepest here
+        const bool hadSticks = profile.has_usbSticks;
+        convertToUsb(profile);
+        if (hadSticks)
+            takeBytes(profile.usbSticks, saved.bytes, saved.size, sizeof(uint16_t));
     }
     for (const StickList list : {StickList::GameCube, StickList::Usb}) {
         for (const uint8_t place : kNeededSticks) {

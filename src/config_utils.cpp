@@ -1632,11 +1632,6 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.tg16Options, dataPin1, TG16_PAD_DATA_PIN1);
     INIT_UNSET_PROPERTY(config.addonOptions.tg16Options, dataPin2, TG16_PAD_DATA_PIN2);
     INIT_UNSET_PROPERTY(config.addonOptions.tg16Options, dataPin3, TG16_PAD_DATA_PIN3);
-
-#if GLYPH_MATRIX_INPUT_ENABLED
-    glyph::initOptions(config.glyphOptions);
-    config.has_glyphOptions = true;
-#endif
 }
 
 
@@ -2598,6 +2593,10 @@ void ConfigUtils::load(Config& config)
     // Make sure that fields that were not deserialized are properly initialized.
     // They were probably added with a newer version of the firmware.
     initUnsetPropertiesWithDefaults(config);
+#if GLYPH_MATRIX_INPUT_ENABLED
+    glyph::initOptions(config.glyphOptions); // not in the function above: its frame takes 1.2 KB of the 4 KB stack
+    config.has_glyphOptions = true;
+#endif
 
     // Migrate legacy HE Trigger shared select pins into muxes[0]
     if (!config.migrations.heTriggerSelectPinsMigrated)
@@ -3286,6 +3285,10 @@ bool ConfigUtils::fromJSON(Config& config, const char* data, size_t dataLen)
     }
 
     initUnsetPropertiesWithDefaults(config);
+#if GLYPH_MATRIX_INPUT_ENABLED
+    glyph::initOptions(config.glyphOptions); // not in the function above: its frame takes 1.2 KB of the 4 KB stack
+    config.has_glyphOptions = true;
+#endif
 
     // we need to run migrations here too, in case the json document changed pins or things derived from pins
     if (!config.migrations.heTriggerSelectPinsMigrated)

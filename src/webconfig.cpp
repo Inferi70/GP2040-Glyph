@@ -3530,41 +3530,11 @@ std::string abortGetHeldPins()
     return {};
 }
 
-std::string getConfig()
-{
-    std::unique_ptr<Config> config(new Config);
-    *config.get() = Storage::getInstance().getConfig();
-    config->has_switchIdentitySeed = false;
-    config->switchIdentitySeed.size = 0;
-    return ConfigUtils::toJSON(*config.get());
-}
-
-DataAndStatusCode setConfig()
-{
-    // Store config struct on the heap to avoid stack overflow
-    std::unique_ptr<Config> config(new Config);
-    *config.get() = Config Config_init_default;
-    if (ConfigUtils::fromJSON(*config.get(), http_post_payload, http_post_payload_len))
-    {
-        const Config& currentConfig = Storage::getInstance().getConfig();
-        config->has_switchIdentitySeed = currentConfig.has_switchIdentitySeed;
-        config->switchIdentitySeed = currentConfig.switchIdentitySeed;
-        Storage::getInstance().getConfig() = *config.get();
-        config.reset();
-        if (Storage::getInstance().save(true))
-        {
-            return DataAndStatusCode(getConfig(), HttpStatusCode::_200);
-        }
-        else
-        {
-            return DataAndStatusCode("{ \"error\": \"internal error while saving config\" }", HttpStatusCode::_500);
-        }
-    }
-    else
-    {
-        return DataAndStatusCode("{ \"error\": \"invalid JSON document\" }", HttpStatusCode::_400);
-    }
-}
+// MERGE NOTE: upstream has getConfig() and setConfig() here, for /api/getConfig and /api/setConfig. Left out on purpose.
+// getConfig() copies Config (32 KB) and builds its JSON next to it. That does not fit in the heap, a failed malloc
+// halts the Glyph, and setConfig() ends with getConfig(). upstream/main 019b64a4 halts on a Pico too. No web page uses them.
+// If upstream changes them: put both back with their entries in handlerFuncs and handlerFuncsWithStatusCode, then call
+// each one on a Glyph with 20 Profiles. Keep them only if it still answers afterwards.
 
 // This should be a storage feature
 std::string resetSettings()
@@ -3796,7 +3766,6 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getHeldPins", getHeldPins },
     { "/api/abortGetHeldPins", abortGetHeldPins },
     { "/api/getUsedPins", getUsedPins },
-    { "/api/getConfig", getConfig },
     { "/api/getJoystickCenter", getJoystickCenter },
     { "/api/getJoystickCenter2", getJoystickCenter2 },
     { "/api/getBoardDefinition", getBoardDefinition },
@@ -3807,12 +3776,6 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 #endif
 };
 
-typedef DataAndStatusCode (*HandlerFuncStatusCodePtr)();
-static const std::pair<const char*, HandlerFuncStatusCodePtr> handlerFuncsWithStatusCode[] =
-{
-    { "/api/setConfig", setConfig },
-};
-
 int fs_open_custom(struct fs_file *file, const char *name)
 {
     // Excluded paths are real static files (css/images/js) — don't intercept them
@@ -3820,15 +3783,12 @@ int fs_open_custom(struct fs_file *file, const char *name)
         if (strcmp(excludePath, name) == 0)
             return 0;
 
-    for (const auto& handlerFunc : handlerFuncs)
-    {
-        if (strcmp(handlerFunc.first, name) == 0)
-        {
-            return set_file_data(file, handlerFunc.second());
-        }
-    }
+    // Replies stay in memory until they are sent, and a failed malloc halts the Glyph.
+    // The largest reply, 20 Profiles, needs 31 KB while it is made.
+    if (strncmp(name, "/api/", 5) == 0 && System::getTotalHeap() - System::getUsedHeap() < 34 * 1024)
+        return 0;
 
-    for (const auto& handlerFunc : handlerFuncsWithStatusCode)
+    for (const auto& handlerFunc : handlerFuncs)
     {
         if (strcmp(handlerFunc.first, name) == 0)
         {
