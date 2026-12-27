@@ -128,6 +128,13 @@ uint32_t buttonsFor(const Controller& controller, uint32_t buttons);
 // Whether a mode authenticates with a device in the USB port, as it is set now
 bool usesUsbPort(const GamepadOptions& options, InputMode mode);
 
+// Every way to choose what the Glyph acts as ends in one of these: its menu, a
+// button held while plugging in, the web config and PC lighting software. They
+// turn the USB port on if the mode needs it, and never off. The caller saves and
+// restarts. Return true if the port was off until now.
+bool chooseMode(Config& config, InputMode mode); // with the controller type that is set for it
+bool chooseController(Config& config, const Controller& controller);
+
 } // namespace glyph
 
 #endif

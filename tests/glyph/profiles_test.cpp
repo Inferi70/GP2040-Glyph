@@ -552,6 +552,23 @@ static void testControllers()
     CHECK(worksWith(gameCube, Game::Melee) && worksWith(gameCube, Game::Ultimate) && !worksWith(gameCube, Game::Fgc));
 }
 
+static void testChoosing()
+{
+    static Config config = Config_init_zero;
+    GamepadOptions& options = config.gamepadOptions;
+    const bool& port = config.peripheralOptions.blockUSB0.enabled;
+    options.ps5AuthType = INPUT_MODE_AUTH_TYPE_USB;
+
+    CHECK(!chooseController(config, *findController(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_N64)));
+    CHECK(options.inputMode == INPUT_MODE_SWITCH_PRO && options.switchProControllerType == SWITCH_PRO_CONTROLLER_TYPE_N64 && !port);
+    CHECK(!chooseController(config, *findController(INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_GAMECUBE)));
+    CHECK(options.switch2ProIdentity == SWITCH2_PRO_IDENTITY_GAMECUBE && options.switchProControllerType == SWITCH_PRO_CONTROLLER_TYPE_N64);
+    CHECK(!chooseMode(config, INPUT_MODE_PS4) && !port); // set not to authenticate
+    CHECK(chooseMode(config, INPUT_MODE_PS5) && options.inputMode == INPUT_MODE_PS5 && port);
+    CHECK(!chooseMode(config, INPUT_MODE_XBONE) && port); // it was on already
+    CHECK(!chooseMode(config, INPUT_MODE_XINPUT) && port); // and stays on
+}
+
 static void testUpstreamOutput()
 {
     // Turbo is on MB2 in every built-in Profile; macros can be assigned
@@ -646,6 +663,7 @@ static void testDebounce()
 int main()
 {
     testControllers();
+    testChoosing();
     testUpstreamOutput();
     testColors();
     testDebounce();

@@ -902,8 +902,8 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.xinputAuthType, doc, "xinputAuthType");
 #if GLYPH_MATRIX_INPUT_ENABLED
     // As in the Glyph's menu. Only on a change, so the port can still be turned off afterwards.
-    if (glyph::usesUsbPort(gamepadOptions, gamepadOptions.inputMode) && (!usedUsbPort || gamepadOptions.inputMode != previousMode))
-        Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
+    if (!usedUsbPort || gamepadOptions.inputMode != previousMode)
+        glyph::chooseMode(Storage::getInstance().getConfig(), gamepadOptions.inputMode);
 #endif
     readDoc(gamepadOptions.ps4ControllerIDMode, doc, "ps4ControllerIDMode");
     readDoc(gamepadOptions.switchProControllerType, doc, "switchProControllerType");

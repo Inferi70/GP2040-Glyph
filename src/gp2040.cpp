@@ -175,12 +175,9 @@ void GP2040::setup() {
 		bool inputModeChanged = !consoleFound && inputMode != gamepadOptions.inputMode;
 		if (inputModeChanged) gamepad->setInputMode(inputMode);
 
-		// The Glyph's USB port follows a console chosen by holding a button. Core 1 looks at the port later.
-		bool& usbPort = Storage::getInstance().getPeripheralOptions().blockUSB0.enabled;
-		if (glyphInput && inputModeChanged && !usbPort && glyph::usesUsbPort(gamepadOptions, inputMode)) {
-			usbPort = true;
+		// A Glyph's USB port may come on with this. Core 1 looks at the port later.
+		if (glyphInput && inputModeChanged && glyph::chooseMode(Storage::getInstance().getConfig(), inputMode))
 			PeripheralManager::getInstance().initUSB();
-		}
 
 		// save to match user expectations on choosing mode at boot, and this is
 		// before USB host auth starts so we can force it to ignore the check

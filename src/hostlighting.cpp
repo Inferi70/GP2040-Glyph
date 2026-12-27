@@ -2118,8 +2118,7 @@ uint8_t HostLighting::cmdSetInputMode(const uint8_t* req, uint8_t* reply) {
 	if (gamepadOptions.inputMode != mode) {
 		gamepadOptions.inputMode = mode;
 #if GLYPH_MATRIX_INPUT_ENABLED
-		if (glyph::usesUsbPort(gamepadOptions, mode))
-			Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
+		glyph::chooseMode(Storage::getInstance().getConfig(), mode);
 #endif
 		EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true, true));
 	} else {

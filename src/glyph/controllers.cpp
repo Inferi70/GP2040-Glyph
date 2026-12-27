@@ -32,8 +32,10 @@ uint8_t controllerType(const GamepadOptions& options, InputMode mode)
 
 const Controller& controllerFor(const GamepadOptions& options, InputMode mode)
 {
-    const bool wheel = mode == INPUT_MODE_PS3 && options.inputDeviceType == INPUT_MODE_DEVICE_TYPE_WHEEL;
-    const Controller* controller = findController(mode, wheel ? INPUT_MODE_DEVICE_TYPE_WHEEL : controllerType(options, mode));
+    uint8_t type = controllerType(options, mode);
+    if (mode == INPUT_MODE_PS3 && options.inputDeviceType == INPUT_MODE_DEVICE_TYPE_WHEEL)
+        type = INPUT_MODE_DEVICE_TYPE_WHEEL;
+    const Controller* controller = findController(mode, type);
     if (controller == nullptr) // only damaged settings have such a type or mode
         controller = findController(mode, 0);
     return controller != nullptr ? *controller : kControllers[0];
@@ -80,6 +82,25 @@ bool usesUsbPort(const GamepadOptions& options, InputMode mode)
     const InputModeAttributes* attributes = inputModeAttributes(mode);
     return attributes != nullptr && (attributes->usbHost == INPUT_MODE_USB_HOST_REQUIRED ||
         (attributes->authSetting != nullptr && options.*(attributes->authSetting) == INPUT_MODE_AUTH_TYPE_USB));
+}
+
+bool chooseMode(Config& config, InputMode mode)
+{
+    config.gamepadOptions.inputMode = mode;
+    bool& usbPort = config.peripheralOptions.blockUSB0.enabled;
+    if (usbPort || !usesUsbPort(config.gamepadOptions, mode))
+        return false;
+    usbPort = true;
+    return true;
+}
+
+bool chooseController(Config& config, const Controller& controller)
+{
+    if (controller.mode == INPUT_MODE_SWITCH_PRO)
+        config.gamepadOptions.switchProControllerType = static_cast<SwitchProControllerType>(controller.type);
+    else if (controller.mode == INPUT_MODE_SWITCH2_PRO)
+        config.gamepadOptions.switch2ProIdentity = static_cast<Switch2ProIdentity>(controller.type);
+    return chooseMode(config, controller.mode);
 }
 
 } // namespace glyph

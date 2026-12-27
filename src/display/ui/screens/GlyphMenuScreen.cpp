@@ -689,14 +689,7 @@ void GlyphMenuScreen::usePlug(uint8_t index) {
         return;
     }
 
-    GamepadOptions& options = Storage::getInstance().getGamepadOptions();
-    options.inputMode = plug.mode;
-    if (plug.mode == INPUT_MODE_SWITCH_PRO)
-        options.switchProControllerType = static_cast<SwitchProControllerType>(plug.type);
-    else if (plug.mode == INPUT_MODE_SWITCH2_PRO)
-        options.switch2ProIdentity = static_cast<Switch2ProIdentity>(plug.type);
-    if (usesUsbPort(options, plug.mode))
-        Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
+    chooseController(Storage::getInstance().getConfig(), plug);
     save();
     EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));
 }
