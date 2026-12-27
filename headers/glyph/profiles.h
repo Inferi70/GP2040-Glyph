@@ -104,6 +104,8 @@ constexpr bool isShield(size_t index)
     return index == offsetof(StickValues, lightShield) || index == offsetof(StickValues, midShield);
 }
 
+constexpr int32_t FullTilt = 65535; // the end of the stick on every console on USB
+
 // The part of full tilt that a GameCube value is
 constexpr uint16_t tiltOf(uint8_t value) { return (value * 65535u + 63) / 127; }
 
@@ -142,14 +144,6 @@ private:
 
     int8_t last[SocdAxisCount] = {};
 };
-
-// Moves buttons so that A, B, X and Y, or the generic button numbers, reach the
-// host as they do from HayBox. Upstream goes by position instead.
-uint32_t buttonsForMode(uint32_t buttons, InputMode mode, SwitchProControllerType type);
-
-// False where upstream's driver turns any analog value into a full press. There,
-// like HayBox, only a full press counts.
-bool sendsAnalogTriggers(InputMode mode);
 
 // A stick value as upstream's 16-bit axis, exactly as HayBox sends it.
 constexpr uint16_t exactStickX(int8_t value) { return (128 + value) * 257; }

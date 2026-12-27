@@ -14,9 +14,13 @@ namespace glyph
 std::string optionsToJson(const GlyphOptions& options);
 std::string builtInsToJson();
 
-// The stick ranges of the consoles on USB. For each stick left, right, up and
-// down: the steps that 100% is made of, and where full tilt goes. Then the
-// Input Modes, with their controller types, that send these steps.
+// kControllers as the web config needs it.
+// "consoles": the stick ranges on USB. For each stick left, right, up and down:
+// the steps that 100% is made of, and where full tilt goes. Then the Input
+// Modes, with their controller types, that send these steps.
+// "controllers": each Input Mode and controller type, with the Functions that
+// reach the host as another one. Those in the menu also have their name there
+// and the Games that it offers them for.
 std::string consolesToJson();
 
 // Takes over all settings, or none if anything is wrong with them. The reply

@@ -4,6 +4,7 @@ import isEqual from 'lodash/isEqual';
 import Http from '../Services/Http';
 import { baseUrl } from '../Services/WebApi';
 import {
+	Controller,
 	GlyphProfile,
 	GlyphSettings,
 	MELEE,
@@ -74,6 +75,7 @@ type State = {
 	isGlyph?: boolean; // not known yet if undefined
 	builtIns: GlyphProfile[];
 	consoles: StickConsole[]; // on USB
+	controllers: Controller[];
 	saved?: GlyphSettings;
 	draft?: GlyphSettings; // stays while other pages are open
 };
@@ -89,6 +91,7 @@ type Actions = {
 const useGlyphStore = create<State & Actions>()((set, get) => ({
 	builtIns: [],
 	consoles: [],
+	controllers: [],
 
 	detect: async () => {
 		try {
@@ -106,7 +109,7 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 		const saved = { ...options, profiles: readProfiles(options.profiles) };
 		set({
 			builtIns: readProfiles(builtIns.data.profiles),
-			consoles: consoles.data,
+			...consoles.data,
 			saved,
 			draft: saved,
 		});

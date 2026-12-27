@@ -2,6 +2,7 @@
 #define _GlyphInput_H
 
 #include "BoardConfig.h"
+#include "glyph/controllers.h"
 #include "glyph/melee_ruleset.h"
 #include "glyph/menu_buttons.h"
 #include "glyph/stick_output.h"
@@ -51,12 +52,12 @@ private:
     glyph::ProfileResolver resolver;
     glyph::MeleeRuleset ruleset;
     glyph::Output output;
-    uint32_t buttons = 0; // output.buttons, moved for the current input mode
+    const glyph::Controller* controller = nullptr; // what the Glyph acts as. Another one needs a restart.
+    uint32_t buttons = 0; // output.buttons, moved to where the controller has them
     uint32_t activeProfile = 0;
     bool tournament = false;
     bool console = false;
     bool usb = false; // the Profile's USB values are in use
-    bool genesisMode = false; // a mode the firmware Genesis allows has too
     uint16_t idleLeftX = 0, idleLeftY = 0, idleRightX = 0, idleRightY = 0;
 
     Mask_t triggerPins[7] = {}; // for each bit of Output::triggers

@@ -26,17 +26,17 @@ Calibration readCalibration(const uint8_t* flash)
     return result;
 }
 
-StickRange switch2Range(uint8_t type, bool rightStick, bool vertical)
+StickRange switch2Range(Sticks sticks, bool rightStick, bool vertical)
 {
     constexpr uint16_t last = SWITCH2_PRO_STICK_MAX;
     // A single Joy-Con 2 is held sideways, so the driver turns its stick
-    if (type == SWITCH2_PRO_IDENTITY_JOYCON2_LEFT) {
+    if (sticks == Sticks::JoyCon2Left) {
         const Calibration stick = readCalibration(switch2_joycon2_left_flash_13080);
         if (vertical)
             return {12, static_cast<uint16_t>(last - stick.x), stick.right, stick.left};
         return {12, static_cast<uint16_t>(last - stick.y), stick.up, stick.down};
     }
-    if (type == SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT) {
+    if (sticks == Sticks::JoyCon2Right) {
         const Calibration stick = readCalibration(switch2_joycon2_right_flash_13080);
         if (vertical)
             return {12, stick.x, stick.left, stick.right};
@@ -50,33 +50,30 @@ StickRange switch2Range(uint8_t type, bool rightStick, bool vertical)
 
 } // namespace
 
-StickRange stickRange(InputMode mode, uint8_t type, StickAxis axis)
+StickRange stickRange(const Controller& controller, StickAxis axis)
 {
     const bool vertical = axis == StickAxis::LeftY || axis == StickAxis::RightY;
-    switch (mode) {
-        case INPUT_MODE_SWITCH_PRO: {
+    switch (controller.sticks) {
+        case Sticks::SwitchPro: {
             // factoryConfigData in SwitchProDriver.h. The driver turns the stick of a single Joy-Con with
             // 65535 - y on the left one and 65535 - x on the right one, which moves the center by a step.
-            const bool turned = type == (vertical ? SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT : SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT);
+            const bool turned = controller.type == (vertical ? SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT : SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT);
             return {12, static_cast<uint16_t>(turned ? 2047 : 2048), 1700, 1700};
         }
-        case INPUT_MODE_SWITCH2_PRO:
-            return switch2Range(type, axis == StickAxis::RightX || axis == StickAxis::RightY, vertical);
-        case INPUT_MODE_XINPUT:
-        case INPUT_MODE_XBONE:
-        case INPUT_MODE_XBOXORIGINAL:
-            if (vertical)
+        case Sticks::Switch2:
+        case Sticks::JoyCon2Left:
+        case Sticks::JoyCon2Right:
+            return switch2Range(controller.sticks, axis == StickAxis::RightX || axis == StickAxis::RightY, vertical);
+        case Sticks::Words:
+            if (vertical && controller.mode != INPUT_MODE_SINPUT)
                 return {16, 32767, 32767, 32768};
             return {16, 32768, 32768, 32767};
-        case INPUT_MODE_SINPUT:
-            return {16, 32768, 32768, 32767};
-        case INPUT_MODE_PS3:
-            if (type == INPUT_MODE_DEVICE_TYPE_WHEEL)
-                return {10, 512, 512, 511};
-            return {8, 128, 128, 127};
-        default: // the others with a stick; the rest ignore it
-            return {8, 128, 128, 127};
+        case Sticks::Wheel:
+            return {10, 512, 512, 511};
+        case Sticks::Bytes:
+            break;
     }
+    return {8, 128, 128, 127};
 }
 
 uint16_t stickSteps(const StickRange& range, bool forward)
@@ -87,9 +84,9 @@ uint16_t stickSteps(const StickRange& range, bool forward)
 }
 
 // Upstream's scaleAxis() in absolute_analog.cpp with finer values, each controller's real range and equal sides
-uint16_t stickOutput(InputMode mode, uint8_t type, StickAxis axis, int32_t tilt)
+uint16_t stickOutput(const Controller& controller, StickAxis axis, int32_t tilt)
 {
-    const StickRange range = stickRange(mode, type, axis);
+    const StickRange range = stickRange(controller, axis);
     const bool vertical = axis == StickAxis::LeftY || axis == StickAxis::RightY;
     const bool forward = vertical ? tilt < 0 : tilt > 0;
     const uint32_t size = std::min<uint32_t>(tilt < 0 ? -tilt : tilt, FullTilt);

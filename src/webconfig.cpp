@@ -46,7 +46,7 @@
 #include "addons/reactiveleds.h"
 #include "addons/glyph_input.h"
 #include "glyph/glyph_web.h"
-#include "glyph/plugs.h"
+#include "glyph/controllers.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 

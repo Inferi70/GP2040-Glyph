@@ -30,7 +30,7 @@
 #include "keyboardinterface.h"
 #include "lightingreport.h"
 #include "addons/he_trigger.h"
-#include "glyph/plugs.h"
+#include "glyph/controllers.h"
 
 namespace {
 

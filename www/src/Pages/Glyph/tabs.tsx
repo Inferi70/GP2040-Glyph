@@ -22,7 +22,6 @@ import {
 	MOD,
 	NAME_LENGTH,
 	NO_PLUG,
-	PLUGS,
 	OFFICIAL,
 	OFFICIAL_Z,
 	REQUIRED,
@@ -36,7 +35,6 @@ import {
 	defaultsFor,
 	paletteHex,
 	percentOf,
-	playsWithoutStick,
 	setColorOf,
 	sharedOutputs,
 	sidesOf,
@@ -117,7 +115,7 @@ const isGoodName = (name: string) => /^(?=.*[!-~])[ -~]{1,16}$/.test(name);
 
 export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 	const t = useText();
-	const { draft, builtIns, change } = useGlyphStore();
+	const { draft, builtIns, controllers, change } = useGlyphStore();
 	const { profiles, activeProfile, buttonViewer } = draft as GlyphSettings;
 
 	const move = (to: number) => {
@@ -147,8 +145,8 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 		select(Math.min(index, last));
 	};
 
-	const plugs = PLUGS.filter(
-		({ noStick }) => !noStick || playsWithoutStick(profile.game),
+	const plugs = controllers.filter(({ games }) =>
+		games?.includes(profile.game),
 	);
 	const plugKey = (mode: number, type: number) => `${mode} ${type}`;
 	const plug =
@@ -235,8 +233,8 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 							<option value={plugKey(NO_PLUG, 0)}>{t('plug-nothing')}</option>
 							{!plugIsListed && (
 								<option value={plug}>
-									{PLUGS.find((p) => plugKey(p.mode, p.type) === plug)?.label ??
-										t('plug-other', { mode: profile.lastInputMode })}
+									{controllers.find((c) => plugKey(c.mode, c.type) === plug)
+										?.label ?? t('plug-other', { mode: profile.lastInputMode })}
 								</option>
 							)}
 							{plugs.map(({ label, mode, type }) => (
@@ -314,7 +312,8 @@ export const ProfileTab = ({ profile, index, edit, select }: TabProps) => {
 // What the chosen function does: a sentence, or its name on each console
 const Explained = ({ fn }: { fn: number }) => {
 	const t = useText();
-	const consoles = onConsoles(fn);
+	const controllers = useGlyphStore(({ controllers }) => controllers);
+	const consoles = onConsoles(fn, controllers);
 	const group = Object.entries(FUNCTION_GROUPS).find(([, fns]) =>
 		(fns as number[]).includes(fn),
 	)?.[0];
@@ -342,10 +341,14 @@ const Explained = ({ fn }: { fn: number }) => {
 // Every gamepad button, and what it is on each console
 const AllFunctions = () => {
 	const t = useText();
-	const consoles = onConsoles(1).map(([label]) => label);
+	const controllers = useGlyphStore(({ controllers }) => controllers);
+	const consoles = onConsoles(1, controllers).map(([label]) => label);
 	const buttons = Object.values(FUNCTION_GROUPS)
 		.flat()
-		.map((fn) => ({ fn, names: onConsoles(fn).map(([, name]) => name) }))
+		.map((fn) => ({
+			fn,
+			names: onConsoles(fn, controllers).map(([, name]) => name),
+		}))
 		.filter(({ names }) => names.some(Boolean));
 	return (
 		<Values
@@ -514,6 +517,7 @@ const stepsRange = ({ left, right }: StickConsole) => {
 const AllControllers = ({ consoles }: { consoles: StickConsole[] }) => {
 	const t = useText();
 	const { t: any } = useTranslation();
+	const controllers = useGlyphStore(({ controllers }) => controllers);
 	const nameOf = (texts: string[]) => texts.map((key) => any(key)).join(': ');
 	const find = ([mode, type]: [number, number]) =>
 		CONTROLLERS.find((c) => c.mode === mode && c.type === type);
@@ -538,7 +542,7 @@ const AllControllers = ({ consoles }: { consoles: StickConsole[] }) => {
 							<tr key={`${mode} ${type}`}>
 								<td>{nameOf(find([mode, type])?.texts ?? [])}</td>
 								<td>
-									{PLUGS.find((p) => p.mode === mode && p.type === type)
+									{controllers.find((c) => c.mode === mode && c.type === type)
 										?.label ?? '–'}
 								</td>
 								<td>

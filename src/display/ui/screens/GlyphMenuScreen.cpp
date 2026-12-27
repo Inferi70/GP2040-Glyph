@@ -8,11 +8,10 @@
 #include "display/fonts/GP_Font_Standard.h"
 #include "eventmanager.h"
 #include "gamepad.h"
+#include "glyph/controllers.h"
 #include "glyph/icons.h"
-#include "glyph/plugs.h"
 #include "glyph/profiles.h"
 #include "glyph/status.h"
-#include "glyph/stick_output.h"
 #include "storagemanager.h"
 #include "version.h"
 
@@ -42,8 +41,6 @@ static constexpr struct { const uint8_t* large; const uint8_t* small; } kIcons[]
     {icons::kAboutLarge, icons::kAboutSmall}, {icons::kLockLarge, icons::kLockSmall},
     {icons::kRestartLarge, nullptr},
 };
-
-static constexpr const char* kMachines[] = {"PC", "Switch", "Switch 2", "PlayStation", "Xbox", "GameCube / Wii"};
 
 // In the order the menu shows them
 static constexpr struct { SocdAxis axis; const char* label; } kAxes[] = {
@@ -136,19 +133,8 @@ static bool usesAxis(const GlyphProfile& profile, SocdAxis axis) {
     }
 }
 
-static bool worksWith(const GlyphProfile& profile, const Plug& plug) {
-    const Game game = static_cast<Game>(profile.game);
-    if (plug.mode == INPUT_MODE_GAMECUBE)
-        return game == Game::Melee || game == Game::ProjectM || game == Game::Ultimate;
-    // These controllers have no stick
-    if (plug.mode == INPUT_MODE_SWITCH_PRO && (plug.type == SWITCH_PRO_CONTROLLER_TYPE_SNES ||
-            plug.type == SWITCH_PRO_CONTROLLER_TYPE_NES || plug.type == SWITCH_PRO_CONTROLLER_TYPE_GENESIS))
-        return game == Game::Smash64 || game == Game::Fgc;
-    return true;
-}
-
 // "Switch: N64", on two lines if it is long, or only the machine if there is one way to use it
-static std::vector<std::string> plugLines(const Plug& plug) {
+static std::vector<std::string> plugLines(const Controller& plug) {
     const std::string machine = kMachines[static_cast<uint8_t>(plug.machine)];
     if (machine == plug.label)
         return {machine};
@@ -159,8 +145,8 @@ static std::vector<std::string> plugLines(const Plug& plug) {
 
 static InputMode currentMode() { return DriverManager::getInstance().getInputMode(); }
 
-static const Plug* currentPlug() {
-    return findPlug(currentMode(), plugType(Storage::getInstance().getGamepadOptions(), currentMode()));
+static const Controller* currentPlug() {
+    return findController(currentMode(), controllerType(Storage::getInstance().getGamepadOptions(), currentMode()));
 }
 
 static InputModeAuthType authType(InputMode mode) {
@@ -296,7 +282,7 @@ void GlyphMenuScreen::buildRows() {
     const DisplayOptions& display = Storage::getInstance().getDisplayOptions();
     const AddonOptions& addons = Storage::getInstance().getAddonOptions();
     const uint8_t subject = top().subject;
-    const Plug* plug = currentPlug();
+    const Controller* plug = currentPlug();
     // What the Ruleset controls stays visible, with the way to change it
     const auto addRuled = [&](const char* label, Page page) {
         if (current.tournament)
@@ -309,7 +295,7 @@ void GlyphMenuScreen::buildRows() {
     switch (top().page) {
         case Page::Main:
             addRow("Profile", current.name, Mark::None, "Change", Page::Profiles, 0, ProfileIcon);
-            addRow("Plug Into", plugName(currentMode(), plugType(Storage::getInstance().getGamepadOptions(), currentMode())),
+            addRow("Plug Into", controllerName(controllerFor(Storage::getInstance().getGamepadOptions(), currentMode())),
                 Mark::None, "Change", Page::PlugInto, 0, PlugIcon);
             if (hasRuleset(current))
                 addSwitch("Tournament", current.tournament, Page::None, 0, TrophyIcon);
@@ -324,14 +310,14 @@ void GlyphMenuScreen::buildRows() {
         case Page::PlugInto:
             for (uint8_t machine = 0; machine < std::size(kMachines); machine++) {
                 uint8_t count = 0, first = 0;
-                for (uint8_t i = 0; i < std::size(kPlugs); i++) {
-                    if (static_cast<uint8_t>(kPlugs[i].machine) == machine && worksWith(current, kPlugs[i]) && count++ == 0)
+                for (uint8_t i = 0; i < std::size(kControllers); i++) {
+                    if (static_cast<uint8_t>(kControllers[i].machine) == machine && worksWith(kControllers[i], static_cast<Game>(current.game)) && count++ == 0)
                         first = i;
                 }
                 const bool chosen = plug != nullptr && static_cast<uint8_t>(plug->machine) == machine;
                 const Mark mark = chosen ? Mark::Chosen : Mark::None;
                 if (count == 1)
-                    addRow(kMachines[machine], chosen ? "Now" : kPlugs[first].mode == INPUT_MODE_GAMECUBE ? "If it is not found" : "",
+                    addRow(kMachines[machine], chosen ? "Now" : kControllers[first].mode == INPUT_MODE_GAMECUBE ? "If it is not found" : "",
                         mark, chosen ? "In use" : "Use", Page::None, first, PcIcon + machine);
                 else if (count > 1)
                     addRow(kMachines[machine], chosen ? "Now: " + std::string(plug->label) : std::to_string(count) + " controllers",
@@ -339,9 +325,9 @@ void GlyphMenuScreen::buildRows() {
             }
             break;
         case Page::PlugType:
-            for (uint8_t i = 0; i < std::size(kPlugs); i++) {
-                if (static_cast<uint8_t>(kPlugs[i].machine) == subject && worksWith(current, kPlugs[i]))
-                    addChoice(kPlugs[i].label, &kPlugs[i] == plug, i);
+            for (uint8_t i = 0; i < std::size(kControllers); i++) {
+                if (static_cast<uint8_t>(kControllers[i].machine) == subject && worksWith(kControllers[i], static_cast<Game>(current.game)))
+                    addChoice(kControllers[i].label, &kControllers[i] == plug, i);
             }
             break;
         case Page::EditProfile:
@@ -672,7 +658,7 @@ void GlyphMenuScreen::chooseProfile(uint8_t index) {
     }
 
     const GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
-    const uint8_t type = plugType(gamepadOptions, gamepadOptions.inputMode);
+    const uint8_t type = controllerType(gamepadOptions, gamepadOptions.inputMode);
     // A console is found by itself, so there is nothing to remember or to offer
     const bool usb = currentMode() != INPUT_MODE_GAMECUBE;
     if (usb) {
@@ -683,20 +669,20 @@ void GlyphMenuScreen::chooseProfile(uint8_t index) {
     save();
     home();
 
-    const Plug* last = findPlug(profile().lastInputMode, profile().lastInputType);
-    if (usb && last != nullptr && (last->mode != gamepadOptions.inputMode || last->type != type))
-        open(Page::OfferPlug, last - kPlugs, profile().name);
+    const Controller* last = findController(profile().lastInputMode, profile().lastInputType);
+    if (usb && last != nullptr && last->machine != Machine::None && (last->mode != gamepadOptions.inputMode || last->type != type))
+        open(Page::OfferPlug, last - kControllers, profile().name);
 }
 
 void GlyphMenuScreen::choosePlug(uint8_t index) {
-    if (&kPlugs[index] == currentPlug())
+    if (&kControllers[index] == currentPlug())
         home();
     else
         open(Page::ConfirmRestart, static_cast<uint8_t>(Change::Plug) + index, "Plug Into");
 }
 
 void GlyphMenuScreen::usePlug(uint8_t index) {
-    const Plug& plug = kPlugs[index];
+    const Controller& plug = kControllers[index];
     if (plug.mode == INPUT_MODE_GAMECUBE) { // for this session only, never saved
         GameCubeDriver::useAfterRestart();
         EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));
@@ -912,7 +898,7 @@ void GlyphMenuScreen::drawScreen() {
                         }
                         break;
                     }
-                    const Plug& plug = kPlugs[frame.subject - static_cast<uint8_t>(Change::Plug)];
+                    const Controller& plug = kControllers[frame.subject - static_cast<uint8_t>(Change::Plug)];
                     icon = PcIcon + static_cast<uint8_t>(plug.machine);
                     lines = plugLines(plug);
                     if (plug.mode == INPUT_MODE_GAMECUBE) {
@@ -928,7 +914,7 @@ void GlyphMenuScreen::drawScreen() {
             break;
         }
         case Page::OfferPlug: {
-            const Plug& plug = kPlugs[frame.subject];
+            const Controller& plug = kControllers[frame.subject];
             std::vector<std::string> lines = plugLines(plug);
             lines.back() += "?";
             lines.insert(lines.begin(), "Also change to");

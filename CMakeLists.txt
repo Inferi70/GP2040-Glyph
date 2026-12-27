@@ -282,6 +282,7 @@ src/usbfunctionmanager.cpp
 src/usbhostmanager.cpp
 src/config_legacy.cpp
 src/config_utils.cpp
+src/glyph/controllers.cpp
 src/glyph/glyph_web.cpp
 src/glyph/lights.cpp
 src/glyph/matrix.cpp

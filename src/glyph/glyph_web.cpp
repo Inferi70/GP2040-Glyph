@@ -1,9 +1,9 @@
 #include "glyph/glyph_web.h"
 
 #include "base64.h"
+#include "glyph/controllers.h"
 #include "glyph/profiles.h"
 #include "glyph/stick_output.h"
-#include "inputmodes.h"
 
 #include <ArduinoJson.h>
 
@@ -214,57 +214,66 @@ std::string builtInsToJson()
 
 std::string consolesToJson()
 {
-    // Input Modes with the same range share a name
-    static constexpr struct { const char* name; InputMode mode; uint8_t type; bool oneStick; } consoles[] = {
-        {"Switch", INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO, false},
-        {"Switch 2", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_PRO, false},
-        {"PC / Xbox", INPUT_MODE_XINPUT, 0, false},
-        {"PlayStation / Generic USB", INPUT_MODE_PS4, 0, false},
-        {"Switch 2: Joy-Con 2 (L)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_LEFT, true},
-        {"Switch 2: Joy-Con 2 (R)", INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT, true},
+    // In the order of Sticks. Controllers with the same steps share a name.
+    static constexpr struct { const char* name; bool oneStick; } sticks[] = {
+        {"Switch", false}, {"Switch 2", false}, {"PC / Xbox", false}, {"PlayStation / Generic USB", false},
+        {"Switch 2: Joy-Con 2 (L)", true}, {"Switch 2: Joy-Con 2 (R)", true},
     };
-    // All that have a stick, by their place in consoles. A PS3 wheel has finer steps than its group.
-    static constexpr struct { uint8_t console; InputMode mode; uint8_t type; } controllers[] = {
-        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO},
-        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_N64},
-        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_PAIR},
-        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT},
-        {0, INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT},
-        {1, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_PRO},
-        {1, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_GAMECUBE},
-        {2, INPUT_MODE_XINPUT, 0},
-        {2, INPUT_MODE_SINPUT, 0},
-        {2, INPUT_MODE_XBONE, 0},
-        {2, INPUT_MODE_XBOXORIGINAL, 0},
-        {3, INPUT_MODE_PS5, 0},
-        {3, INPUT_MODE_PS4, 0},
-        {3, INPUT_MODE_PS3, 0},
-        {3, INPUT_MODE_GENERIC, 0},
-        {3, INPUT_MODE_SWITCH, 0}, // upstream's older one
-        {4, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_LEFT},
-        {5, INPUT_MODE_SWITCH2_PRO, SWITCH2_PRO_IDENTITY_JOYCON2_RIGHT},
+    // A PS3 wheel is a PS3's device type, which these pages know nothing of. A GameCube is not on USB.
+    const auto isListed = [](const Controller& controller) {
+        return controller.sticks != Sticks::Wheel && controller.mode != INPUT_MODE_GAMECUBE && controller.mode != INPUT_MODE_CONFIG;
     };
-    std::string json = "[";
-    for (const auto& console : consoles) {
-        const auto stick = [&](StickAxis x, StickAxis y) {
-            std::string sides;
-            for (const StickAxis axis : {x, y}) {
-                const StickRange range = stickRange(console.mode, console.type, axis);
-                for (const bool forward : {false, true})
-                    sides += (sides.empty() ? "[" : ",[") + std::to_string(stickSteps(range, forward)) + "," +
-                        std::to_string(forward ? range.forward : range.back) + "]";
+    const auto pair = [](int first, int second) { return "[" + std::to_string(first) + "," + std::to_string(second) + "]"; };
+    const auto add = [](std::string& list, const std::string& entry) { list += (list.empty() ? "" : ",") + entry; };
+
+    std::string consoles;
+    for (uint8_t i = 0; i < std::size(sticks); i++) {
+        std::string left, right, users;
+        for (const Controller& controller : kControllers) {
+            if (static_cast<uint8_t>(controller.sticks) != i || !(controller.flags & HasStick) || !isListed(controller))
+                continue;
+            if (users.empty()) { // they all have the same steps
+                const auto steps = [&](StickAxis x, StickAxis y) {
+                    std::string sides;
+                    for (const StickAxis axis : {x, y}) {
+                        const StickRange range = stickRange(controller, axis);
+                        for (const bool forward : {false, true})
+                            add(sides, pair(stickSteps(range, forward), forward ? range.forward : range.back));
+                    }
+                    return sides;
+                };
+                left = steps(StickAxis::LeftX, StickAxis::LeftY);
+                if (!sticks[i].oneStick)
+                    right = steps(StickAxis::RightX, StickAxis::RightY);
             }
-            return "[" + sides + "]";
-        };
-        json += std::string(json.size() > 1 ? "," : "") + "{\"name\":\"" + console.name + "\",\"left\":" +
-            stick(StickAxis::LeftX, StickAxis::LeftY) + ",\"right\":" + (console.oneStick ? "[]" : stick(StickAxis::RightX, StickAxis::RightY)) + ",\"for\":[";
-        for (const auto& controller : controllers) {
-            if (&consoles[controller.console] == &console)
-                json += (json.back() == '[' ? "[" : ",[") + std::to_string(controller.mode) + "," + std::to_string(controller.type) + "]";
+            add(users, pair(controller.mode, controller.type));
         }
-        json += "]}";
+        add(consoles, std::string("{\"name\":\"") + sticks[i].name + "\",\"left\":[" + left + "],\"right\":[" + right + "],\"for\":[" + users + "]}");
     }
-    return json + "]";
+
+    std::string controllers;
+    for (const Controller& controller : kControllers) {
+        if (!isListed(controller))
+            continue;
+        std::string moves; // B1 to A4 are the bits of upstream's masks, in the order of Function
+        for (uint8_t bit = 0; bit < 16; bit++) {
+            const uint32_t to = buttonsFor(controller, uint32_t{1} << bit);
+            if (to != uint32_t{1} << bit)
+                add(moves, pair(static_cast<uint8_t>(Function::B1) + bit, static_cast<uint8_t>(Function::B1) + __builtin_ctz(to)));
+        }
+        std::string entry = "{\"mode\":" + std::to_string(controller.mode) + ",\"type\":" + std::to_string(controller.type) + ",\"moves\":[" + moves + "]";
+        if (controller.machine != Machine::None) {
+            const std::string machine = kMachines[static_cast<uint8_t>(controller.machine)];
+            std::string games;
+            for (uint8_t game = 0; game < static_cast<uint8_t>(Game::Count); game++) {
+                if (worksWith(controller, static_cast<Game>(game)))
+                    add(games, std::to_string(game));
+            }
+            entry += ",\"label\":\"" + (machine == controller.label ? machine : machine + ": " + controller.label) + "\",\"games\":[" + games + "]";
+        }
+        add(controllers, entry + "}");
+    }
+    return "{\"consoles\":[" + consoles + "],\"controllers\":[" + controllers + "]}";
 }
 
 bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::string& reply)

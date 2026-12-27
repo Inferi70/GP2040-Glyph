@@ -94,7 +94,7 @@ static const Case kCases[] = {
 int main()
 {
     for (const Case& c : kCases) {
-        const auto sent = [&](int32_t tilt) { return c.driver(stickOutput(c.mode, c.type, c.axis, tilt)); };
+        const auto sent = [&](int32_t tilt) { return c.driver(stickOutput(*findController(c.mode, c.type), c.axis, tilt)); };
         // Down is positive in some of the turned ones
         const int up = sent(FullTilt) > c.center ? 1 : -1;
         const bool uneven = c.mode == INPUT_MODE_SWITCH2_PRO; // each side has a range of its own
@@ -126,9 +126,10 @@ int main()
     }
 
     // Ultimate's ModY + side: step 860 of 1,700 on both sides
-    CHECK(proX(stickOutput(INPUT_MODE_SWITCH_PRO, 0, LX, 33153)) == 2908 && proX(stickOutput(INPUT_MODE_SWITCH_PRO, 0, LX, -33153)) == 1188);
+    const Controller& pro = *findController(INPUT_MODE_SWITCH_PRO, 0);
+    CHECK(proX(stickOutput(pro, LX, 33153)) == 2908 && proX(stickOutput(pro, LX, -33153)) == 1188);
     // Input Modes without a stick get something harmless
-    CHECK(stickOutput(INPUT_MODE_KEYBOARD, 0, LX, 0) == 0x8000);
+    CHECK(stickOutput(*findController(INPUT_MODE_KEYBOARD, 0), LX, 0) == 0x8000);
 
     printf("%d failures\n", failures);
     return failures != 0;

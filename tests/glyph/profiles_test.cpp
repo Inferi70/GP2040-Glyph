@@ -299,7 +299,7 @@ static void readGameCube(int x, int y, int& readX, int& readY)
 static int readPro(StickAxis axis, int32_t tilt)
 {
     const bool cStick = axis == StickAxis::RightX || axis == StickAxis::RightY;
-    const int step = abs((stickOutput(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO, axis, tilt) >> 4) - 2048);
+    const int step = abs((stickOutput(*findController(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO), axis, tilt) >> 4) - 2048);
     return cStick ? readNumber(step / 1700.0 * 136.56 - 6.828) : readNumber(step / 1700.0 * 140.326 - 10.521);
 }
 
@@ -529,6 +529,29 @@ static void testMenuButtons()
     CHECK(menu.update(mb2, false, 40000000) == A::NONE);
 }
 
+static void testControllers()
+{
+    // Damaged settings: a type or mode that does not exist
+    GamepadOptions options = GamepadOptions_init_zero;
+    options.switchProControllerType = static_cast<SwitchProControllerType>(99);
+    CHECK(controllerFor(options, INPUT_MODE_SWITCH_PRO).type == SWITCH_PRO_CONTROLLER_TYPE_PRO);
+    CHECK(controllerFor(options, static_cast<InputMode>(16)).mode == INPUT_MODE_XINPUT);
+
+    // A Profile remembers a PS3 wheel as a PS3
+    options.inputDeviceType = INPUT_MODE_DEVICE_TYPE_WHEEL;
+    CHECK(controllerFor(options, INPUT_MODE_PS3).sticks == Sticks::Wheel && controllerType(options, INPUT_MODE_PS3) == 0);
+    CHECK(controllerFor(options, INPUT_MODE_XINPUT).sticks == Sticks::Words);
+
+    // The name has to fit the playing screen
+    for (const Controller& controller : kControllers)
+        CHECK(controller.name == nullptr || strlen(controller.name) <= 9);
+
+    const Controller& snes = *findController(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_SNES);
+    const Controller& gameCube = *findController(INPUT_MODE_GAMECUBE, 0);
+    CHECK(!worksWith(snes, Game::Melee) && worksWith(snes, Game::Fgc) && worksWith(snes, Game::Smash64));
+    CHECK(worksWith(gameCube, Game::Melee) && worksWith(gameCube, Game::Ultimate) && !worksWith(gameCube, Game::Fgc));
+}
+
 static void testUpstreamOutput()
 {
     // Turbo is on MB2 in every built-in Profile; macros can be assigned
@@ -542,7 +565,7 @@ static void testUpstreamOutput()
     // A, B, X, Y keep their names on the Switch, where upstream has B1 as B
     const auto pro = SWITCH_PRO_CONTROLLER_TYPE_PRO;
     const auto move = [](uint32_t buttons, InputMode mode, SwitchProControllerType type) {
-        return buttonsForMode(buttons, mode, type);
+        return buttonsFor(*findController(mode, mode == INPUT_MODE_SWITCH_PRO ? type : 0), buttons);
     };
     for (const InputMode mode : {INPUT_MODE_SWITCH, INPUT_MODE_SWITCH_PRO, INPUT_MODE_SWITCH2_PRO}) {
         CHECK(move(GAMEPAD_MASK_B1 | GAMEPAD_MASK_L2, mode, pro) == (GAMEPAD_MASK_B2 | GAMEPAD_MASK_L2));
@@ -564,7 +587,6 @@ static void testUpstreamOutput()
     for (size_t i = 0; i < sizeof(haybox) / sizeof(haybox[0]); i++)
         CHECK(move(haybox[i], INPUT_MODE_GENERIC, pro) == driver[i]);
 
-    CHECK(sendsAnalogTriggers(INPUT_MODE_XINPUT) && !sendsAnalogTriggers(INPUT_MODE_SWITCH_PRO));
 
     // Sticks: HayBox's byte exactly, and HayBox's XInput value after upstream's conversion
     for (int value = -126; value <= 126; value++) {
@@ -623,6 +645,7 @@ static void testDebounce()
 
 int main()
 {
+    testControllers();
     testUpstreamOutput();
     testColors();
     testDebounce();

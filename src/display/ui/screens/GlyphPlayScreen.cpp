@@ -1,7 +1,7 @@
 #include "GlyphPlayScreen.h"
 
 #include "drivermanager.h"
-#include "glyph/plugs.h"
+#include "glyph/controllers.h"
 #include "glyph/profiles.h"
 #include "glyph/status.h"
 #include "storagemanager.h"
@@ -62,8 +62,8 @@ void GlyphPlayScreen::drawScreen() {
     const GlyphOptions& options = Storage::getInstance().getConfig().glyphOptions;
     const GlyphProfile& profile = options.profiles[options.activeProfile];
     const InputMode mode = DriverManager::getInstance().getInputMode();
-    const std::string plug = upperCase(glyph::plugName(mode,
-        glyph::plugType(Storage::getInstance().getGamepadOptions(), mode))).substr(0, kColumns / 2);
+    const std::string plug = upperCase(glyph::controllerName(
+        glyph::controllerFor(Storage::getInstance().getGamepadOptions(), mode))).substr(0, kColumns / 2);
 
     getRenderer()->drawText(0, 0, upperCase(profile.name).substr(0, kColumns - 1 - plug.size()));
     getRenderer()->drawText(kColumns - plug.size(), 0, plug);

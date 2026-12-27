@@ -259,23 +259,30 @@ static void testConsoles()
     CHECK(json.find("\"left\":[[1188,1188],[1222,1222],[1190,1190],[1210,1210]],\"right\":[]") != std::string::npos);
 
     // Every Input Mode with a stick is under the choice that has its steps
-    static DynamicJsonDocument doc(16384);
+    static DynamicJsonDocument doc(32768);
     CHECK(deserializeJson(doc, json) == DeserializationError::Ok);
     std::set<int> listed;
-    for (const JsonObject console : doc.as<JsonArray>()) {
+    for (const JsonObject console : doc["consoles"].as<JsonArray>()) {
         for (const JsonArray controller : console["for"].as<JsonArray>()) {
             const InputMode mode = controller[0].as<InputMode>();
+            const Controller& used = *findController(mode, controller[1]);
             listed.insert(mode);
             for (const bool right : {false, true}) {
                 const JsonArray sides = console[right ? "right" : "left"];
                 const StickAxis axes[] = {right ? StickAxis::RightX : StickAxis::LeftX, right ? StickAxis::RightY : StickAxis::LeftY};
                 for (size_t side = 0; side < sides.size(); side++)
-                    CHECK(sides[side][0] == stickSteps(stickRange(mode, controller[1], axes[side / 2]), side % 2));
+                    CHECK(sides[side][0] == stickSteps(stickRange(used, axes[side / 2]), side % 2));
             }
         }
     }
     CHECK((listed == std::set<int>{INPUT_MODE_XINPUT, INPUT_MODE_SWITCH, INPUT_MODE_PS3, INPUT_MODE_PS4, INPUT_MODE_XBONE, INPUT_MODE_XBOXORIGINAL,
         INPUT_MODE_PS5, INPUT_MODE_GENERIC, INPUT_MODE_SWITCH_PRO, INPUT_MODE_SINPUT, INPUT_MODE_SWITCH2_PRO}));
+
+    // A and B trade places on an N64 controller, which the menu offers for every game; SNES has no stick
+    CHECK(json.find("{\"mode\":15,\"type\":2,\"moves\":[[1,2],[2,1]],\"label\":\"Switch: N64\",\"games\":[0,1,2,3,4,5,6]}") != std::string::npos);
+    CHECK(json.find("\"label\":\"Switch: SNES\",\"games\":[5,6]}") != std::string::npos);
+    CHECK(json.find("{\"mode\":0,\"type\":0,\"moves\":[],\"label\":\"PC\"") != std::string::npos);
+    CHECK(json.find("\"mode\":100") == std::string::npos); // a GameCube is found by itself
 }
 
 int main()

@@ -30,6 +30,7 @@ FetchContent_Declare(ArduinoJson GIT_REPOSITORY https://github.com/bblanchon/Ard
 FetchContent_MakeAvailable(ArduinoJson)
 
 add_library(glyph
+    ${REPO}/src/glyph/controllers.cpp
     ${REPO}/src/glyph/profiles.cpp
     ${REPO}/src/glyph/glyph_web.cpp
     ${REPO}/src/glyph/melee_ruleset.cpp

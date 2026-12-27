@@ -55,7 +55,7 @@
 // USB Input Class Drivers
 #include "drivermanager.h"
 #include "drivers/gamecube/GameCubeDriver.h"
-#include "glyph/plugs.h"
+#include "glyph/controllers.h"
 
 static const uint32_t REBOOT_HOTKEY_ACTIVATION_TIME_MS = 50;
 static const uint32_t REBOOT_HOTKEY_HOLD_TIME_MS = 4000;

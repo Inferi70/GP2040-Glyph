@@ -1,7 +1,6 @@
 #include "glyph/profiles.h"
 
 #include "gamepad/GamepadState.h"
-#include "glyph/stick_output.h"
 
 #include <algorithm>
 #include <initializer_list>
@@ -791,57 +790,6 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed, S
     if (on(F::R2)) output.rightTrigger = std::max(output.rightTrigger, kDigitalTriggerValue);
 
     return output;
-}
-
-uint32_t buttonsForMode(uint32_t buttons, InputMode mode, SwitchProControllerType type)
-{
-    struct Move { uint32_t from, to; };
-    static constexpr Move kFaceButtons[] = {
-        {GAMEPAD_MASK_B1, GAMEPAD_MASK_B2}, {GAMEPAD_MASK_B2, GAMEPAD_MASK_B1},
-        {GAMEPAD_MASK_B3, GAMEPAD_MASK_B4}, {GAMEPAD_MASK_B4, GAMEPAD_MASK_B3},
-    };
-    static constexpr Move kGeneric[] = { // HayBox's DInput order
-        {GAMEPAD_MASK_B2, GAMEPAD_MASK_B3}, {GAMEPAD_MASK_B3, GAMEPAD_MASK_B4}, {GAMEPAD_MASK_B4, GAMEPAD_MASK_B2},
-        {GAMEPAD_MASK_R1, GAMEPAD_MASK_L1}, {GAMEPAD_MASK_R2, GAMEPAD_MASK_R1},
-        {GAMEPAD_MASK_L1, GAMEPAD_MASK_L2}, {GAMEPAD_MASK_L2, GAMEPAD_MASK_R2},
-        {GAMEPAD_MASK_L3, GAMEPAD_MASK_R3}, {GAMEPAD_MASK_R3, GAMEPAD_MASK_L3},
-    };
-
-    const Move* moves = kFaceButtons;
-    size_t count = 0;
-    switch (mode) {
-        case INPUT_MODE_SWITCH:
-        case INPUT_MODE_SWITCH2_PRO:
-            count = 4;
-            break;
-        case INPUT_MODE_SWITCH_PRO:
-            if (type == SWITCH_PRO_CONTROLLER_TYPE_N64)
-                count = 2; // B3 and B4 are C buttons
-            else if (type != SWITCH_PRO_CONTROLLER_TYPE_GENESIS && type != SWITCH_PRO_CONTROLLER_TYPE_MEGA_DRIVE)
-                count = 4;
-            break;
-        case INPUT_MODE_GENERIC:
-            moves = kGeneric;
-            count = sizeof(kGeneric) / sizeof(kGeneric[0]);
-            break;
-        default:
-            break;
-    }
-
-    uint32_t result = buttons;
-    for (size_t i = 0; i < count; i++)
-        result &= ~moves[i].from;
-    for (size_t i = 0; i < count; i++) {
-        if (buttons & moves[i].from)
-            result |= moves[i].to;
-    }
-    return result;
-}
-
-bool sendsAnalogTriggers(InputMode mode)
-{
-    return mode != INPUT_MODE_SWITCH && mode != INPUT_MODE_SWITCH_PRO && mode != INPUT_MODE_GENERIC &&
-        mode != INPUT_MODE_NEOGEO && mode != INPUT_MODE_PSCLASSIC;
 }
 
 uint64_t Debouncer::update(uint64_t reading, uint64_t nowUs, uint32_t delayUs)

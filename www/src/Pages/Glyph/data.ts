@@ -1,4 +1,4 @@
-import { InputMode, SwitchProControllerType } from '@proto/enums';
+import { InputMode } from '@proto/enums';
 
 import { BUTTONS as UPSTREAM } from '../../Data/Buttons';
 import { INPUT_MODE_OPTIONS } from '../../Data/InputBootModes';
@@ -212,6 +212,15 @@ export type StickConsole = {
 	right: Sides;
 	for: [mode: number, type: number][];
 };
+// Every Input Mode with its controller types, from the same place. The ones in
+// the Glyph's menu have a label, and the games that it offers them for.
+export type Controller = {
+	mode: number;
+	type: number;
+	moves: [from: number, to: number][]; // functions that arrive as another one
+	label?: string;
+	games?: number[];
+};
 export const [LEFT, RIGHT, UP, DOWN] = [0, 1, 2, 3];
 
 export const isCStick = (offset: number) =>
@@ -292,24 +301,6 @@ export const SOCD_MODES = [0, 1, 2, 4, 3];
 export const socdModeFits = (axis: number, mode: number) =>
 	(mode !== 4 || axis % 2 === 0) && (mode !== 3 || axis < 2);
 
-// As in headers/glyph/plugs.h. A GameCube or Wii is found by itself.
-const { INPUT_MODE_SWITCH_PRO: PRO } = InputMode;
-const PAD = SwitchProControllerType;
-export const PLUGS = [
-	{ label: 'PC', mode: InputMode.INPUT_MODE_XINPUT, type: 0 },
-	{ label: 'Switch: Pro Controller', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_PRO }, // prettier-ignore
-	{ label: 'Switch: N64', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_N64 }, // prettier-ignore
-	{ label: 'Switch: SNES', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_SNES, noStick: true }, // prettier-ignore
-	{ label: 'Switch: NES', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_NES, noStick: true }, // prettier-ignore
-	{ label: 'Switch: Genesis', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_GENESIS, noStick: true }, // prettier-ignore
-	{ label: 'Switch: Joy-Con', mode: PRO, type: PAD.SWITCH_PRO_CONTROLLER_TYPE_JOYCON_PAIR }, // prettier-ignore
-	{ label: 'Switch 2', mode: InputMode.INPUT_MODE_SWITCH2_PRO, type: 0 },
-	{ label: 'PlayStation: PS5', mode: InputMode.INPUT_MODE_PS5, type: 0 },
-	{ label: 'PlayStation: PS4', mode: InputMode.INPUT_MODE_PS4, type: 0 },
-	{ label: 'PlayStation: PS3', mode: InputMode.INPUT_MODE_PS3, type: 0 },
-	{ label: 'Xbox: One / Series', mode: InputMode.INPUT_MODE_XBONE, type: 0 },
-	{ label: 'Xbox: Original', mode: InputMode.INPUT_MODE_XBOXORIGINAL, type: 0 },
-];
 export const NO_PLUG = InputMode.INPUT_MODE_CONFIG;
 
 // Every controller that the Settings page offers, with the keys of its texts there
@@ -337,8 +328,6 @@ export const CONTROLLERS = INPUT_MODE_OPTIONS.flatMap(
 			: [{ mode, type: 0, texts: [modeText] }];
 	},
 );
-
-export const playsWithoutStick = (game: number) => game === 5 || game === 6;
 
 // Buttons that do the same, which Tournament does not allow. Turbo and macros
 // do nothing then, so they may.
@@ -393,32 +382,32 @@ const GAMEPAD = [
 	...count(12, (i) => `E${i}`),
 ];
 type Names = Record<string, string>;
-// Where the firmware moves a button to: buttonsForMode() in src/glyph/profiles.cpp
-const SWITCH_MOVES: Names = { B1: 'B2', B2: 'B1', B3: 'B4', B4: 'B3' };
-const GENERIC_MOVES: Names = {
-	...{ B2: 'B3', B3: 'B4', B4: 'B2', R1: 'L1', R2: 'R1', L1: 'L2', L2: 'R2' },
-	...{ L3: 'R3', R3: 'L3' },
-};
 // packReport() in src/drivers/gamecube/gamecube_protocol.cpp
 const GAMECUBE: Names = {
 	...{ B1: 'A', B2: 'B', B3: 'X', B4: 'Y', R1: 'Z', L2: 'L', R2: 'R' },
 	...{ S2: 'Start', S1: 'D-pad left', A1: 'D-pad right' },
 };
-const CONSOLES: [string, Names, Names?][] = [
+const CONSOLES: [string, Names, InputMode?][] = [
 	['GameCube / Wii', GAMECUBE],
-	['PC / Xbox', UPSTREAM.xinput],
-	['Switch', UPSTREAM.switch, SWITCH_MOVES],
-	['Switch 2', UPSTREAM.switch2, SWITCH_MOVES],
-	['PlayStation', UPSTREAM.ps4],
-	['Generic USB', UPSTREAM.dinput, GENERIC_MOVES],
+	['PC / Xbox', UPSTREAM.xinput, InputMode.INPUT_MODE_XINPUT],
+	['Switch', UPSTREAM.switch, InputMode.INPUT_MODE_SWITCH_PRO],
+	['Switch 2', UPSTREAM.switch2, InputMode.INPUT_MODE_SWITCH2_PRO],
+	['PlayStation', UPSTREAM.ps4, InputMode.INPUT_MODE_PS4],
+	['Generic USB', UPSTREAM.dinput, InputMode.INPUT_MODE_GENERIC],
 ];
 
 // What a function is on each console, '' for nothing. An empty list if it is no gamepad button.
-export const onConsoles = (fn: number): [string, string][] => {
-	const button = GAMEPAD[fn - 1];
-	if (!button) return [];
-	return CONSOLES.map(([label, names, moves = {}]) => {
-		const name = names[moves[button] ?? button] ?? '-';
+export const onConsoles = (
+	fn: number,
+	controllers: Controller[],
+): [string, string][] => {
+	if (!GAMEPAD[fn - 1]) return [];
+	return CONSOLES.map(([label, names, mode]) => {
+		const moves = controllers.find(
+			(c) => c.mode === mode && c.type === 0,
+		)?.moves;
+		const to = moves?.find(([from]) => from === fn)?.[1] ?? fn;
+		const name = names[GAMEPAD[to - 1]] ?? '-';
 		if (name === '-') return [label, ''];
 		return [label, names === UPSTREAM.dinput ? `Button ${name}` : name];
 	});

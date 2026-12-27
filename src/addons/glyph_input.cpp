@@ -5,7 +5,6 @@
 #include "FlashPROM.h"
 #include "gamepad.h"
 #include "glyph/matrix.h"
-#include "glyph/plugs.h"
 #include "glyph/status.h"
 #include "glyph/stick_output.h"
 #include "storagemanager.h"
@@ -86,14 +85,15 @@ void GlyphInput::preprocess() {
     if (mode != INPUT_MODE_CONFIG) // it has a screen of its own
         pressed = updateMenu(pressed);
     console = mode == INPUT_MODE_GAMECUBE;
-    genesisMode = console || mode == INPUT_MODE_XINPUT || mode == INPUT_MODE_GENERIC; // Generic is HayBox's DInput
+    if (controller == nullptr || controller->mode != mode) // the first passes come before the mode is known
+        controller = &glyph::controllerFor(options, mode);
     usb = glyph::usesUsbSticks(profile, mode);
     if (tournament)
         output = ruleset.step(profile, pressed, getMicro());
     else
         output = resolver.resolve(profile, pressed, usb ? glyph::StickList::Usb : glyph::StickList::GameCube);
-    buttons = glyph::buttonsForMode(output.buttons, mode, options.switchProControllerType);
-    gamepad->hasAnalogTriggers = profile.analogTriggers && glyph::sendsAnalogTriggers(mode);
+    buttons = glyph::buttonsFor(*controller, output.buttons);
+    gamepad->hasAnalogTriggers = profile.analogTriggers && (controller->flags & glyph::AnalogTriggers);
 
     // Replacing the readings also hides noise on the unconnected pins
     gamepad->debouncedGpio &= ~allTriggerPins;
@@ -126,6 +126,7 @@ void GlyphInput::finish() {
     if (tournament) {
         writeButtons(gamepad);
         // HayBox's center is slightly off upstream's, which some drivers take for a press
+        const bool genesisMode = controller->flags & glyph::Genesis;
         gamepad->state.lx = output.leftX != 0 || genesisMode ? glyph::exactStickX(output.leftX) : idleLeftX;
         gamepad->state.ly = output.leftY != 0 || genesisMode ? glyph::exactStickY(output.leftY) : idleLeftY;
         gamepad->state.rx = output.cX != 0 || genesisMode ? glyph::exactStickX(output.cX) : idleRightX;
@@ -179,18 +180,14 @@ void GlyphInput::writeSticks(Gamepad* gamepad) {
 }
 
 uint16_t GlyphInput::usbAxis(glyph::StickAxis axis, int32_t tilt) const {
-    const InputMode mode = DriverManager::getInstance().getInputMode();
-    const GamepadOptions& options = Storage::getInstance().getGamepadOptions();
-    const uint8_t type = mode == INPUT_MODE_PS3 ? options.inputDeviceType : glyph::plugType(options, mode);
-    return glyph::stickOutput(mode, type, axis, tilt);
+    return glyph::stickOutput(*controller, axis, tilt);
 }
 
 // Upstream has one center for all axes, but a Switch 2 controller has another for each. This waits
 // until the driver's turn, because upstream compares with its own center to see whether a stick is used.
 void GlyphInput::centerSticks() {
-    const InputMode mode = DriverManager::getInstance().getInputMode();
-    if (!usb || (mode != INPUT_MODE_SWITCH_PRO && mode != INPUT_MODE_SWITCH2_PRO && mode != INPUT_MODE_XBOXORIGINAL))
-        return; // the other drivers send their center
+    if (!usb || !(controller->flags & glyph::NeedsCenter))
+        return;
     using glyph::StickAxis;
     GamepadState& state = Storage::getInstance().GetGamepad()->state;
     const bool closed = glyph::status.menu == glyph::Menu::Closed;
