@@ -346,8 +346,6 @@ void GlyphMenuScreen::buildRows() {
                 const bool official = usesOfficialSticks(current);
                 addRow("Stick Set", official ? "Official" : "Ours", Mark::None, official ? "Use Ours" : "Use Official", Action::SwitchStickSet);
             }
-            if (hasFunction(current, Function::Turbo))
-                addRuled("Turbo", Page::Turbo);
             addPage("Colors", Page::Colors);
             addPage("Reset Profile", Page::ResetProfile);
             break;
@@ -398,6 +396,7 @@ void GlyphMenuScreen::buildRows() {
             const bool any = std::any_of(macros, macros + addons.macroOptions.macroList_count,
                 [](const Macro& macro) { return macro.macroInputs_count > 0; });
             addRuled("Macros", any ? Page::Macros : Page::NoMacros);
+            addRuled("Turbo", Page::Turbo); // one setting for all Profiles
             break;
         }
         case Page::ScreenSleep:
