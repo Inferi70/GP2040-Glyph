@@ -92,11 +92,11 @@ constexpr Binding kSmash64[] = {
 };
 
 constexpr Binding kSplitFgc[] = {
-    {LF3, F::DpadLeft}, {LF2, F::DpadDown}, {LF1, F::DpadRight}, {RF10, F::DpadUp},
-    {RF1, F::B3}, {RF2, F::B1}, {RF3, F::B2}, {RF4, F::R1},
-    {RF5, F::L2}, {RF6, F::B4}, {RF7, F::L1}, {RF8, F::R2},
-    {LF5, F::L3}, {RF9, F::R3}, {RT1, F::R3},
-    {LT1, F::A1}, {MB2, F::Turbo}, {MB5, F::Fn}, {MB6, F::S1}, {MB7, F::S2},
+    {LF3, F::DpadLeft}, {LF2, F::DpadDown}, {LF1, F::DpadRight}, {LT1, F::DpadUp},
+    {RF1, F::B1}, {RF2, F::B2}, {RF3, F::R2}, {RF4, F::L2},
+    {RF5, F::B3}, {RF6, F::B4}, {RF7, F::R1}, {RF8, F::L1},
+    {RT1, F::L3}, {RT5, F::R3}, {RF10, F::A1},
+    {MB2, F::Turbo}, {MB5, F::Fn}, {MB6, F::S1}, {MB7, F::S2},
 };
 
 constexpr Binding kFgc[] = {
@@ -334,8 +334,8 @@ constexpr uint64_t mask(std::initializer_list<Button> buttons)
 
 constexpr uint64_t kPlatformLit = mask({LF1, LF2, LF3, LF4, LT1, LT2, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8,
     RT1, RT2, RT3, RT4, RT5, MB1});
-constexpr uint64_t kSplitFgcLit = mask({LF1, LF2, LF3, LF5, LT1, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF9, RF10,
-    RT1, MB1});
+constexpr uint64_t kSplitFgcLit = mask({LF1, LF2, LF3, LT1, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, RF10,
+    RT1, RT5, MB1});
 constexpr uint64_t kFgcLit = mask({LF1, LF2, LF3, LT1, RF1, RF2, RF3, RF4, RF5, RF6, RF7, RF8, MB1});
 
 struct BuiltIn {

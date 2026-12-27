@@ -96,7 +96,18 @@ static void testRemaps()
         setFunction(melee, RF16, static_cast<Function>(function));
         CHECK(once(melee, {RF16}).buttons == uint32_t{1} << bit);
     }
-    CHECK(once(builtInProfile(SplitFgcIndex), {MB5}).fn);
+
+    // Split FGC as its players asked for it
+    const GlyphProfile split = builtInProfile(SplitFgcIndex);
+    static constexpr struct { Button button; uint32_t sends; } kSplit[] = {
+        {RF5, GAMEPAD_MASK_B3}, {RF6, GAMEPAD_MASK_B4}, {RF7, GAMEPAD_MASK_R1}, {RF8, GAMEPAD_MASK_L1},
+        {RF1, GAMEPAD_MASK_B1}, {RF2, GAMEPAD_MASK_B2}, {RF3, GAMEPAD_MASK_R2}, {RF4, GAMEPAD_MASK_L2},
+        {RT1, GAMEPAD_MASK_L3}, {RT5, GAMEPAD_MASK_R3}, {RF10, GAMEPAD_MASK_A1}, {MB6, GAMEPAD_MASK_S1}, {MB7, GAMEPAD_MASK_S2},
+    };
+    for (const auto& entry : kSplit)
+        CHECK(once(split, {entry.button}).buttons == entry.sends);
+    CHECK(once(split, {LT1, LF3}).dpad == (GAMEPAD_MASK_UP | GAMEPAD_MASK_LEFT) && once(split, {LF2, LF1}).dpad == (GAMEPAD_MASK_DOWN | GAMEPAD_MASK_RIGHT));
+    CHECK(once(split, {MB5}).fn && once(split, {LF5, RF9, MB4}).buttons == 0);
 }
 
 static void testOppositeDirections()
@@ -504,9 +515,9 @@ static void testReset()
     }
     // Also after the web config has moved them
     std::swap(options.profiles[SplitFgcIndex], options.profiles[FgcIndex]);
-    setFunction(options.profiles[SplitFgcIndex], RF1, Function::Fn);
+    setFunction(options.profiles[SplitFgcIndex], RT1, Function::Fn);
     resetProfile(options, SplitFgcIndex);
-    CHECK(options.profiles[SplitFgcIndex].buttons.bytes[RF1] == static_cast<uint8_t>(Function::B1));
+    CHECK(options.profiles[SplitFgcIndex].buttons.bytes[RT1] == static_cast<uint8_t>(Function::R3));
     // The name and the last plug stay
     GlyphProfile& melee = options.profiles[0];
     strcpy(melee.name, "Mine");
