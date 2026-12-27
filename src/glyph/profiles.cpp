@@ -619,8 +619,10 @@ uint32_t buttonColor(const GlyphProfile& profile, uint8_t button)
 bool setButtonColor(GlyphProfile& profile, uint8_t button, uint32_t color)
 {
     uint16_t used = 1; // the first one stays black
-    for (uint8_t i = 0; i < ButtonCount; i++)
-        used |= 1 << colorIndex(profile, i);
+    for (uint8_t i = 0; i < ButtonCount; i++) {
+        if (i != button) // its own place is free for the new one
+            used |= 1 << colorIndex(profile, i);
+    }
 
     uint8_t index = PaletteColors;
     for (uint8_t i = 0; i < PaletteColors; i++) {

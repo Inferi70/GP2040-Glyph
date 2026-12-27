@@ -759,6 +759,12 @@ static void testColors()
     CHECK(buttonColor(melee, RT1) == 0x123456 && buttonColor(melee, 3) == 4 && buttonColor(melee, 5) == 6 && buttonColor(melee, 4) == 1);
     CHECK(paletteColor(melee, 0) == 0);
 
+    // All 15 are in use. A button that has one to itself can still get another, and the rest stay.
+    CHECK(setButtonColor(melee, 7, 0xABCDEF) && buttonColor(melee, 7) == 0xABCDEF);
+    CHECK(buttonColor(melee, 6) == 7 && buttonColor(melee, 8) == 9 && buttonColor(melee, RT1) == 0x123456);
+    CHECK(!setButtonColor(melee, RT2, 0x654321) && buttonColor(melee, RT2) == 0);
+    CHECK(paletteColor(melee, 0) == 0);
+
     static GlyphOptions options = GlyphOptions_init_zero;
     initOptions(options);
     options.profiles[0].palette.bytes[1] = 9;

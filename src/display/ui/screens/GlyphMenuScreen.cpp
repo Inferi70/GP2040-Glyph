@@ -625,13 +625,20 @@ void GlyphMenuScreen::paint(uint64_t buttons) {
     }
 }
 
+// The same for every button. If all have the color already, they get back what they had.
 void GlyphMenuScreen::paintAll() {
-    uint64_t others = 0; // the buttons with another color
-    for (uint8_t button = 0; button < ButtonCount; button++) {
-        if (hasLight(button) && buttonColor(profile(), button) != paintColor())
-            others |= buttonMask(static_cast<Button>(button));
+    const uint32_t color = paintColor();
+    bool painted = true;
+    for (uint8_t button = 0; button < ButtonCount; button++)
+        painted = painted && (!hasLight(button) || buttonColor(profile(), button) == color);
+    // Black first, or the colors they have now could leave no room for the new ones
+    for (const bool black : {true, false}) {
+        for (uint8_t button = 0; button < ButtonCount; button++) {
+            const uint32_t before = previousColors[button] != color ? previousColors[button] : 0;
+            if (hasLight(button))
+                setButtonColor(profile(), button, black ? 0 : painted ? before : color);
+        }
     }
-    paint(others != 0 ? others : ~uint64_t{0});
 }
 
 void GlyphMenuScreen::savePaint() {
