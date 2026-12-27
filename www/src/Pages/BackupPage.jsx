@@ -85,14 +85,14 @@ const { heTrigger, ...SHARED_API_BINDING } = API_BINDING;
 const GLYPH_API_BINDING = {
 	...SHARED_API_BINDING,
 	glyph: { get: getGlyphOptions, set: setGlyphOptions },
-	// Only the switch. The pins are fixed, and the screen's are in there too
+	// Not its pins. They are fixed, and the screen's are in there too
 	usbPort: {
 		get: async (setLoading) => {
 			const { peripheral } = await WebApi.getPeripheralOptions(setLoading);
-			return { enabled: peripheral.usb0.enabled };
+			const { enabled, disablePulldowns } = peripheral.usb0;
+			return { enabled, disablePulldowns };
 		},
-		set: ({ enabled }) =>
-			WebApi.setPeripheralOptions({ peripheral: { usb0: { enabled } } }),
+		set: (usb0) => WebApi.setPeripheralOptions({ peripheral: { usb0 } }),
 	},
 };
 
