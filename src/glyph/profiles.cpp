@@ -461,6 +461,10 @@ void repairBytes(bool& hasField, Field& field, const Field& fallback, size_t val
     hasField = true;
 }
 
+// These have no less specific value to fall back on
+constexpr uint8_t kNeededSticks[] = {GLYPH_STICK_UP, GLYPH_STICK_DOWN, GLYPH_STICK_LEFT, GLYPH_STICK_RIGHT,
+    GLYPH_STICK_C_STICK, GLYPH_STICK_LIGHT_SHIELD, GLYPH_STICK_MID_SHIELD};
+
 void repairProfile(GlyphProfile& profile)
 {
     if (!profile.has_game || profile.game >= static_cast<uint8_t>(Game::Count))
@@ -469,7 +473,7 @@ void repairProfile(GlyphProfile& profile)
 
     const GlyphProfile fallback = builtInProfile(firstBuiltIn(profile.game));
 
-    if (!profile.has_name)
+    if (!profile.has_name || !nameFits(profile.name))
         memcpy(profile.name, fallback.name, sizeof(profile.name));
     profile.has_name = true;
     if (!profile.has_tournament)
@@ -514,6 +518,12 @@ void repairProfile(GlyphProfile& profile)
         GlyphProfile converted = profile;
         convertToUsb(converted);
         repairBytes(profile.has_usbSticks, profile.usbSticks, converted.usbSticks, sizeof(uint16_t));
+    }
+    for (const StickList list : {StickList::GameCube, StickList::Usb}) {
+        for (const uint8_t place : kNeededSticks) {
+            if (stickValue(profile, list, place) == 0)
+                setStickValue(profile, list, place, stickValue(fallback, list, place));
+        }
     }
 }
 
@@ -691,6 +701,13 @@ bool socdModeFits(SocdAxis axis, uint8_t mode)
     return mode <= SOCD_AXIS_MODE_UP_PRIORITY && (mode != SOCD_AXIS_MODE_UP_PRIORITY || vertical) && (mode != SOCD_AXIS_MODE_OFF || dpad);
 }
 
+bool nameFits(const char* name)
+{
+    const size_t length = strlen(name);
+    return length < sizeof(GlyphProfile::name) && std::all_of(name, name + length, [](char c) { return c >= ' ' && c <= '~'; }) &&
+        !std::all_of(name, name + length, [](char c) { return c == ' '; });
+}
+
 const char* invalidField(const GlyphProfile& profile)
 {
     for (const uint8_t function : profile.buttons.bytes) {
@@ -701,11 +718,8 @@ const char* invalidField(const GlyphProfile& profile)
         if (!socdModeFits(static_cast<SocdAxis>(axis), profile.socd.bytes[axis]))
             return "socd";
     }
-    // These have no less specific value to fall back on
-    static constexpr uint8_t needed[] = {GLYPH_STICK_UP, GLYPH_STICK_DOWN, GLYPH_STICK_LEFT, GLYPH_STICK_RIGHT,
-        GLYPH_STICK_C_STICK, GLYPH_STICK_LIGHT_SHIELD, GLYPH_STICK_MID_SHIELD};
     const auto lacks = [&profile](StickList list) {
-        return std::any_of(std::begin(needed), std::end(needed), [&](uint8_t place) { return stickValue(profile, list, place) == 0; });
+        return std::any_of(std::begin(kNeededSticks), std::end(kNeededSticks), [&](uint8_t place) { return stickValue(profile, list, place) == 0; });
     };
     for (const uint8_t value : profile.sticks.bytes) {
         if (value > kMaxStickValue)

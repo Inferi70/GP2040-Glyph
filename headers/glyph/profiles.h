@@ -257,6 +257,9 @@ bool buttonsFollowRuleset(const GlyphProfile& profile);
 // Back to how it came, except its name and what it was last plugged into
 void resetProfile(GlyphOptions& options, uint8_t index);
 
+// Printable ASCII, no longer than the field, and not only spaces
+bool nameFits(const char* name);
+
 // Adds the built-in Profiles to empty options and replaces anything invalid.
 void initOptions(GlyphOptions& options);
 

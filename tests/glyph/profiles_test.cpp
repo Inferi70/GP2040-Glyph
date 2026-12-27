@@ -7,6 +7,7 @@
 #include "pb_decode.h"
 #include "pb_encode.h"
 
+#include <algorithm>
 #include <initializer_list>
 #include <math.h>
 #include <stdio.h>
@@ -108,6 +109,25 @@ static void testRemaps()
         CHECK(once(split, {entry.button}).buttons == entry.sends);
     CHECK(once(split, {LT1, LF3}).dpad == (GAMEPAD_MASK_UP | GAMEPAD_MASK_LEFT) && once(split, {LF2, LF1}).dpad == (GAMEPAD_MASK_DOWN | GAMEPAD_MASK_RIGHT));
     CHECK(once(split, {MB5}).fn && once(split, {LF5, RF9, MB4}).buttons == 0);
+}
+
+// Which button does what in each built-in Profile, and whether it sends analog triggers. After a change on purpose, put
+// the printed number in here.
+static void testLayouts()
+{
+    static constexpr uint32_t kLayouts[] = {
+        0xe8b05713, 0xbff573c7, 0x7bd2dcf7, 0x3841ca5e, 0x3841ca5e, 0x39406f38, 0x48eda50e, 0xdc2e1939};
+    static_assert(sizeof(kLayouts) / sizeof(kLayouts[0]) == BuiltInProfileCount);
+    for (uint8_t i = 0; i < BuiltInProfileCount; i++) {
+        const GlyphProfile profile = builtInProfile(i);
+        uint32_t sum = profile.analogTriggers;
+        for (const uint8_t function : profile.buttons.bytes)
+            sum = sum * 16777619 ^ function;
+        if (sum != kLayouts[i]) {
+            printf("the layout of %s is another one: 0x%08x\n", profile.name, (unsigned)sum);
+            failures++;
+        }
+    }
 }
 
 static void testOppositeDirections()
@@ -502,6 +522,42 @@ static void testGrownFields()
     CHECK(memcmp(profile.usbSticks.bytes + 2, fresh.usbSticks.bytes + 2, sizeof(fresh.usbSticks.bytes) - 2) == 0);
 }
 
+// An older backup or firmware has none of the fields that came later: the first built-in Profile of the game fills them in
+static void testMissingFields()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    for (const uint8_t index : {MeleeIndex, BrawlIndex, UltimateIndex, RivalsIndex, Rivals2Index, Smash64Index, SplitFgcIndex}) {
+        const GlyphProfile fresh = builtInProfile(index);
+        options.profiles[0] = GlyphProfile_init_zero;
+        options.profiles[0].has_game = true;
+        options.profiles[0].game = fresh.game;
+        options.profiles_count = 1;
+        initOptions(options);
+        const GlyphProfile& filled = options.profiles[0];
+        CHECK(strcmp(filled.name, fresh.name) == 0 && filled.tournament == fresh.tournament && filled.analogTriggers == fresh.analogTriggers);
+        CHECK(filled.lastInputMode == fresh.lastInputMode && filled.lastInputType == fresh.lastInputType);
+        CHECK(filled.has_name && filled.has_tournament && filled.has_analogTriggers && filled.has_lastInputMode && filled.has_lastInputType);
+        CHECK(memcmp(filled.buttons.bytes, fresh.buttons.bytes, sizeof(fresh.buttons.bytes)) == 0);
+    }
+
+    // What is there but cannot be used is replaced too, so that the web config takes its own settings back
+    const GlyphProfile ultimate = builtInProfile(UltimateIndex);
+    options.profiles[0] = ultimate;
+    for (const char* name : {"", "   ", "caf\xc3\xa9"}) {
+        strcpy(options.profiles[0].name, name);
+        initOptions(options);
+        CHECK(strcmp(options.profiles[0].name, ultimate.name) == 0);
+    }
+    for (const uint8_t place : {GLYPH_STICK_UP, GLYPH_STICK_DOWN, GLYPH_STICK_LEFT, GLYPH_STICK_RIGHT, GLYPH_STICK_C_STICK, GLYPH_STICK_LIGHT_SHIELD, GLYPH_STICK_MID_SHIELD}) {
+        for (const StickList list : {StickList::GameCube, StickList::Usb}) {
+            setStickValue(options.profiles[0], list, place, 0);
+            CHECK(invalidField(options.profiles[0]) != nullptr);
+            initOptions(options);
+            CHECK(invalidField(options.profiles[0]) == nullptr && stickValue(options.profiles[0], list, place) == stickValue(ultimate, list, place));
+        }
+    }
+}
+
 static void testReset()
 {
     static GlyphOptions options = GlyphOptions_init_zero;
@@ -518,14 +574,24 @@ static void testReset()
     setFunction(options.profiles[SplitFgcIndex], RT1, Function::Fn);
     resetProfile(options, SplitFgcIndex);
     CHECK(options.profiles[SplitFgcIndex].buttons.bytes[RT1] == static_cast<uint8_t>(Function::R3));
+    // With a name of its own, one that was not moved still gets the buttons of its place
+    std::swap(options.profiles[SplitFgcIndex], options.profiles[FgcIndex]);
+    strcpy(options.profiles[FgcIndex].name, "Mine");
+    resetProfile(options, FgcIndex);
+    CHECK(options.profiles[FgcIndex].buttons.bytes[RT1] == static_cast<uint8_t>(Function::R3));
+    // Another game's name does not count
+    strcpy(options.profiles[BrawlIndex].name, "FGC");
+    resetProfile(options, BrawlIndex);
+    CHECK(options.profiles[BrawlIndex].game == static_cast<uint8_t>(Game::ProjectM) && options.profiles[BrawlIndex].buttons.bytes[RT1] == static_cast<uint8_t>(Function::B1));
     // The name and the last plug stay
     GlyphProfile& melee = options.profiles[0];
     strcpy(melee.name, "Mine");
     melee.lastInputMode = INPUT_MODE_PS4;
+    melee.lastInputType = 3;
     melee.tournament = false;
     melee.wavedash = 1;
     resetProfile(options, 0);
-    CHECK(strcmp(melee.name, "Mine") == 0 && melee.lastInputMode == INPUT_MODE_PS4 && melee.tournament && melee.wavedash == 0);
+    CHECK(strcmp(melee.name, "Mine") == 0 && melee.lastInputMode == INPUT_MODE_PS4 && melee.lastInputType == 3 && melee.tournament && melee.wavedash == 0);
     options.profiles[Rivals2Index].rivals2Sticks = 1;
     resetProfile(options, Rivals2Index);
     CHECK(options.profiles[Rivals2Index].rivals2Sticks == 0);
@@ -599,6 +665,30 @@ static void testControllers()
     options.inputDeviceType = INPUT_MODE_DEVICE_TYPE_WHEEL;
     CHECK(controllerFor(options, INPUT_MODE_PS3).sticks == Sticks::Wheel && controllerType(options, INPUT_MODE_PS3) == 0);
     CHECK(controllerFor(options, INPUT_MODE_XINPUT).sticks == Sticks::Words);
+
+    // What sets each controller apart. A wrong one here has no other test for most of them.
+    for (const Controller& controller : kControllers) {
+        const InputMode mode = controller.mode;
+        const auto isOneOf = [mode](std::initializer_list<InputMode> modes) { return std::find(modes.begin(), modes.end(), mode) != modes.end(); };
+        const bool switchPro = mode == INPUT_MODE_SWITCH_PRO, switch2 = mode == INPUT_MODE_SWITCH2_PRO;
+        const bool pad = switchPro && controller.type != SWITCH_PRO_CONTROLLER_TYPE_PRO && controller.type != SWITCH_PRO_CONTROLLER_TYPE_N64 &&
+            controller.type != SWITCH_PRO_CONTROLLER_TYPE_JOYCON_PAIR && controller.type != SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT &&
+            controller.type != SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT;
+        const bool sega = switchPro && (controller.type == SWITCH_PRO_CONTROLLER_TYPE_GENESIS || controller.type == SWITCH_PRO_CONTROLLER_TYPE_MEGA_DRIVE);
+        const uint8_t flags =
+            (pad || isOneOf({INPUT_MODE_KEYBOARD, INPUT_MODE_MDMINI, INPUT_MODE_NEOGEO, INPUT_MODE_PCEMINI, INPUT_MODE_EGRET,
+                INPUT_MODE_ASTRO, INPUT_MODE_PSCLASSIC, INPUT_MODE_CONFIG}) ? 0 : HasStick) |
+            (isOneOf({INPUT_MODE_SWITCH_PRO, INPUT_MODE_SWITCH, INPUT_MODE_GENERIC, INPUT_MODE_NEOGEO, INPUT_MODE_PSCLASSIC}) ? 0 : AnalogTriggers) |
+            (isOneOf({INPUT_MODE_SWITCH_PRO, INPUT_MODE_SWITCH2_PRO, INPUT_MODE_XBOXORIGINAL}) ? NeedsCenter : 0) |
+            (isOneOf({INPUT_MODE_XINPUT, INPUT_MODE_GAMECUBE, INPUT_MODE_GENERIC}) ? Genesis : 0);
+        const ButtonOrder order = mode == INPUT_MODE_GENERIC ? ButtonOrder::Generic :
+            switchPro && controller.type == SWITCH_PRO_CONTROLLER_TYPE_N64 ? ButtonOrder::N64 :
+            (switchPro || switch2 || mode == INPUT_MODE_SWITCH) && !sega ? ButtonOrder::Switch : ButtonOrder::Same;
+        if (controller.flags != flags || controller.order != order) {
+            printf("controller %d, type %d: another flag or button order\n", mode, controller.type);
+            failures++;
+        }
+    }
 
     // The name has to fit the playing screen
     for (const Controller& controller : kControllers)
@@ -796,6 +886,7 @@ int main()
     testColors();
     testDebounce();
     testRemaps();
+    testLayouts();
     testOppositeDirections();
     testSticks();
     testUsbSticks();
@@ -804,6 +895,7 @@ int main()
     testRoom();
     testSettings();
     testGrownFields();
+    testMissingFields();
     testReset();
     testMenuButtons();
     printf("glyphOptions: up to %d bytes, Config: up to %d bytes\n", (int)GlyphOptions_size, (int)Config_size);

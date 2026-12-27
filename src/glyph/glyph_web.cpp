@@ -86,9 +86,7 @@ bool readName(JsonObjectConst json, GlyphProfile& profile)
     if (!json.containsKey("name"))
         return true;
     const char* name = json["name"];
-    const size_t length = name != nullptr ? strlen(name) : 0;
-    if (length >= sizeof(profile.name) || !std::all_of(name, name + length, [](char c) { return c >= ' ' && c <= '~'; }) ||
-            std::all_of(name, name + length, [](char c) { return c == ' '; }))
+    if (name == nullptr || !nameFits(name))
         return false;
     strncpy(profile.name, name, sizeof(profile.name)); // also clears what is left of a longer name
     return true;
