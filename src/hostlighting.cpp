@@ -30,6 +30,7 @@
 #include "keyboardinterface.h"
 #include "lightingreport.h"
 #include "addons/he_trigger.h"
+#include "glyph/plugs.h"
 
 namespace {
 
@@ -2116,6 +2117,10 @@ uint8_t HostLighting::cmdSetInputMode(const uint8_t* req, uint8_t* reply) {
 	GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
 	if (gamepadOptions.inputMode != mode) {
 		gamepadOptions.inputMode = mode;
+#if GLYPH_MATRIX_INPUT_ENABLED
+		if (glyph::usesUsbPort(gamepadOptions, mode))
+			Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
+#endif
 		EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true, true));
 	} else {
 		EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));

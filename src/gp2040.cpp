@@ -55,6 +55,7 @@
 // USB Input Class Drivers
 #include "drivermanager.h"
 #include "drivers/gamecube/GameCubeDriver.h"
+#include "glyph/plugs.h"
 
 static const uint32_t REBOOT_HOTKEY_ACTIVATION_TIME_MS = 50;
 static const uint32_t REBOOT_HOTKEY_HOLD_TIME_MS = 4000;
@@ -173,6 +174,13 @@ void GP2040::setup() {
 	if (inputMode != INPUT_MODE_CONFIG) {
 		bool inputModeChanged = !consoleFound && inputMode != gamepadOptions.inputMode;
 		if (inputModeChanged) gamepad->setInputMode(inputMode);
+
+		// The Glyph's USB port follows a console chosen by holding a button. Core 1 looks at the port later.
+		bool& usbPort = Storage::getInstance().getPeripheralOptions().blockUSB0.enabled;
+		if (glyphInput && inputModeChanged && !usbPort && glyph::usesUsbPort(gamepadOptions, inputMode)) {
+			usbPort = true;
+			PeripheralManager::getInstance().initUSB();
+		}
 
 		// save to match user expectations on choosing mode at boot, and this is
 		// before USB host auth starts so we can force it to ignore the check

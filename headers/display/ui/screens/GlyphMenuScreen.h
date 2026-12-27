@@ -30,12 +30,12 @@ class GlyphMenuScreen : public GPScreen {
             None,
             // Lists. Main, PlugInto and Tools show theirs as icons.
             Main, Profiles, PlugInto, PlugType, EditProfile, OppositeDirs, OppositeDirsMode, StickValues, Shields,
-            Turbo, ResetProfile, Controller, ScreenSleep, Macros, Tools, ResetEverything,
+            Turbo, ResetProfile, Controller, ScreenSleep, ConsoleAuth, AuthType, Macros, Tools, ResetEverything,
             // Everything else
-            Number, Colors, PaletteFull, SetByTournament, SetByOfficial, SharedButton, ConfirmRestart, OfferPlug, NoMacros, TestButtons, About, Resetting,
+            Number, Colors, PaletteFull, SetByTournament, SetByOfficial, SharedButton, ConfirmRestart, OfferPlug, NeedsAdapter, NoMacros, TestButtons, About, Resetting,
         };
-        // What ConfirmRestart does
-        enum class Change : uint8_t { Turbo, UsbPort, WebConfig, UpdateFirmware, Plug }; // Plug: plus its index
+        // What ConfirmRestart does. Auth: plus its type, for the mode of the page below. Plug: plus its index
+        enum class Change : uint8_t { Turbo, UsbPort, WebConfig, UpdateFirmware, Auth, Plug = Auth + _InputModeAuthType_ARRAYSIZE };
 
         // What a row has at its right end. None: its value, if it has one
         enum class Mark : uint8_t { None, On, Off, Chosen, Locked, Opens };
@@ -91,6 +91,7 @@ class GlyphMenuScreen : public GPScreen {
         void chooseProfile(uint8_t index);
         void choosePlug(uint8_t index);
         void usePlug(uint8_t index);
+        void setAuth(InputMode mode, uint8_t type);
         void save();
         void restart(System::BootMode mode);
 

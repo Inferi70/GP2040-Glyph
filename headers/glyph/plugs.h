@@ -63,6 +63,14 @@ inline const char* plugName(InputMode mode, uint8_t type)
     return plug != nullptr ? plug->name : inputModeName(mode);
 }
 
+// Whether a mode authenticates with a device in the USB port, as it is set now
+inline bool usesUsbPort(const GamepadOptions& options, InputMode mode)
+{
+    const InputModeAttributes* attributes = inputModeAttributes(mode);
+    return attributes != nullptr && (attributes->usbHost == INPUT_MODE_USB_HOST_REQUIRED ||
+        (attributes->authSetting != nullptr && options.*(attributes->authSetting) == INPUT_MODE_AUTH_TYPE_USB));
+}
+
 } // namespace glyph
 
 #endif

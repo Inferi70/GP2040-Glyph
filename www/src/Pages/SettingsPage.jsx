@@ -1347,9 +1347,10 @@ export default function SettingsPage() {
 	const INPUT_MODE_PERMISSIONS = [
 		{
 			permission: 'usb',
-			check: () => getAvailablePeripherals('usb') !== false,
+			// Choosing the mode turns the port on there
+			check: () => isGlyph || getAvailablePeripherals('usb') !== false,
 			reason: () =>
-				getAvailablePeripherals('usb') === false
+				!isGlyph && getAvailablePeripherals('usb') === false
 					? 'USB peripheral not enabled'
 					: '',
 		},

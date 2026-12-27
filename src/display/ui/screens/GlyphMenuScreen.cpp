@@ -62,6 +62,15 @@ static constexpr struct { uint8_t minutes; const char* label; } kSleepTimes[] = 
     {0, "Off"}, {1, "1 min"}, {2, "2 min"}, {5, "5 min"}, {10, "10 min"}, {15, "15 min"}, {30, "30 min"}, {60, "60 min"},
 };
 
+// The consoles that can ask for authentication
+static constexpr struct { InputMode mode; const char* label; } kAuthConsoles[] = {
+    {INPUT_MODE_PS5, "PS5"}, {INPUT_MODE_PS4, "PS4"}, {INPUT_MODE_XBONE, "Xbox One/Series"}, {INPUT_MODE_XINPUT, "Xbox 360"},
+};
+static constexpr struct { InputModeAuthType type; const char* label; const char* name; } kAuthTypes[] = {
+    {INPUT_MODE_AUTH_TYPE_USB, "USB Adapter", "USB"}, {INPUT_MODE_AUTH_TYPE_KEYS, "Key Files", "Keys"},
+    {INPUT_MODE_AUTH_TYPE_NONE, "None", "None"},
+};
+
 // Values changed with MB2 and MB3
 enum Number : uint8_t {
     ModXSide, ModXDiagonalX, ModXDiagonalY, ModYSide, ModYDiagonalX, ModYDiagonalY, LightShieldValue, MidShieldValue,
@@ -154,6 +163,10 @@ static const Plug* currentPlug() {
     return findPlug(currentMode(), plugType(Storage::getInstance().getGamepadOptions(), currentMode()));
 }
 
+static InputModeAuthType authType(InputMode mode) {
+    return Storage::getInstance().getGamepadOptions().*(inputModeAttributes(mode)->authSetting);
+}
+
 static GlyphOptions& glyphOptions() { return Storage::getInstance().getConfig().glyphOptions; }
 
 GlyphProfile& GlyphMenuScreen::profile() { return glyphOptions().profiles[glyphOptions().activeProfile]; }
@@ -195,7 +208,7 @@ void GlyphMenuScreen::open(Page page, uint8_t subject, const char* title) {
     }
     buildRows();
     for (uint8_t row = 0; row < rowCount; row++) { // start on the current choice
-        if (rows[row].mark == Mark::Chosen)
+        if (rows[row].mark == Mark::Chosen || (page == Page::ConsoleAuth && rows[row].id == currentMode()))
             top().cursor = row;
     }
 }
@@ -396,6 +409,8 @@ void GlyphMenuScreen::buildRows() {
             addSwitch("Button Viewer", glyphOptions().buttonViewer, Page::None);
             addSwitch("USB Port", Storage::getInstance().getPeripheralOptions().blockUSB0.enabled, Page::ConfirmRestart,
                 static_cast<uint8_t>(Change::UsbPort));
+            if (Storage::getInstance().getPeripheralOptions().blockUSB0.enabled)
+                addPage("Console Auth", Page::ConsoleAuth);
             const Macro* macros = addons.macroOptions.macroList;
             const bool any = std::any_of(macros, macros + addons.macroOptions.macroList_count,
                 [](const Macro& macro) { return macro.macroInputs_count > 0; });
@@ -406,6 +421,29 @@ void GlyphMenuScreen::buildRows() {
             for (const auto& entry : kSleepTimes)
                 addChoice(entry.label, entry.minutes * 60000 == display.displaySaverTimeout, entry.minutes);
             break;
+        case Page::ConsoleAuth:
+            for (const auto& console : kAuthConsoles) {
+                if (inputModeAttributes(console.mode)->authSetting == nullptr) { // upstream has no choice here
+                    addRow(console.label, "USB", Mark::None, "Why?", Page::NeedsAdapter, console.mode);
+                    continue;
+                }
+                const auto type = std::find_if(std::begin(kAuthTypes), std::end(kAuthTypes),
+                    [&](const auto& entry) { return entry.type == authType(console.mode); });
+                addRow(console.label, type != std::end(kAuthTypes) ? type->name : "?", Mark::None, "Change", Page::AuthType, console.mode);
+            }
+            break;
+        case Page::AuthType: {
+            const InputMode mode = static_cast<InputMode>(subject);
+            for (const auto& entry : kAuthTypes) {
+                const bool chosen = authType(mode) == entry.type;
+                // The files are uploaded in the web config
+                if (entry.type == INPUT_MODE_AUTH_TYPE_KEYS && addons.ps4Options.signature.size == 0 && !chosen)
+                    continue;
+                if (inputModeAttributes(mode)->authTypes & (1u << entry.type))
+                    addChoice(entry.label, chosen, entry.type);
+            }
+            break;
+        }
         case Page::Macros: {
             static constexpr const char* names[] = {"Macro 1", "Macro 2", "Macro 3", "Macro 4", "Macro 5", "Macro 6"};
             for (uint8_t i = 0; i < addons.macroOptions.macroList_count; i++) {
@@ -483,6 +521,17 @@ void GlyphMenuScreen::choose(const Row& row) {
             save();
             back();
             break;
+        case Page::AuthType: {
+            const InputMode mode = static_cast<InputMode>(top().subject);
+            if (id != authType(mode) && mode == currentMode()) {
+                open(Page::ConfirmRestart, static_cast<uint8_t>(Change::Auth) + id, top().title);
+                break;
+            }
+            if (id != authType(mode))
+                setAuth(mode, id);
+            back();
+            break;
+        }
         case Page::Macros: {
             Macro& macro = Storage::getInstance().getAddonOptions().macroOptions.macroList[id];
             macro.enabled = !macro.enabled;
@@ -547,7 +596,12 @@ void GlyphMenuScreen::confirm() {
                     restart(System::BootMode::USB);
                     break;
                 default:
-                    usePlug(subject - static_cast<uint8_t>(Change::Plug));
+                    if (subject >= static_cast<uint8_t>(Change::Plug)) {
+                        usePlug(subject - static_cast<uint8_t>(Change::Plug));
+                        break;
+                    }
+                    setAuth(static_cast<InputMode>(frames[depth - 2].subject), subject - static_cast<uint8_t>(Change::Auth));
+                    restart(System::BootMode::GAMEPAD);
                     break;
             }
             break;
@@ -655,10 +709,15 @@ void GlyphMenuScreen::usePlug(uint8_t index) {
         options.switchProControllerType = static_cast<SwitchProControllerType>(plug.type);
     else if (plug.mode == INPUT_MODE_SWITCH2_PRO)
         options.switch2ProIdentity = static_cast<Switch2ProIdentity>(plug.type);
-    if (inputModeAttributes(plug.mode)->usbHost == INPUT_MODE_USB_HOST_REQUIRED)
+    if (usesUsbPort(options, plug.mode))
         Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
     save();
     EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));
+}
+
+void GlyphMenuScreen::setAuth(InputMode mode, uint8_t type) {
+    Storage::getInstance().getGamepadOptions().*(inputModeAttributes(mode)->authSetting) = static_cast<InputModeAuthType>(type);
+    save();
 }
 
 void GlyphMenuScreen::save() {
@@ -846,6 +905,13 @@ void GlyphMenuScreen::drawScreen() {
                     lines = {"Plug into a PC."};
                     break;
                 default: {
+                    if (frame.subject < static_cast<uint8_t>(Change::Plug)) { // Auth
+                        for (const auto& entry : kAuthTypes) {
+                            if (entry.type == frame.subject - static_cast<uint8_t>(Change::Auth))
+                                lines = {entry.label};
+                        }
+                        break;
+                    }
                     const Plug& plug = kPlugs[frame.subject - static_cast<uint8_t>(Change::Plug)];
                     icon = PcIcon + static_cast<uint8_t>(plug.machine);
                     lines = plugLines(plug);
@@ -869,6 +935,9 @@ void GlyphMenuScreen::drawScreen() {
             drawNotice(PcIcon + static_cast<uint8_t>(plug.machine), lines, "Restart");
             break;
         }
+        case Page::NeedsAdapter:
+            drawNotice(LockIcon, {"Xbox always", "needs an", "adapter in the", "USB port."});
+            break;
         case Page::NoMacros:
             drawNotice(AboutIcon, {"There are none", "yet. Make them", "in Web Config."});
             break;

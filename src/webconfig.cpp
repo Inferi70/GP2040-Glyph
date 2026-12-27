@@ -46,6 +46,7 @@
 #include "addons/reactiveleds.h"
 #include "addons/glyph_input.h"
 #include "glyph/glyph_web.h"
+#include "glyph/plugs.h"
 
 #define PATH_CGI_ACTION "/cgi/action"
 
@@ -854,6 +855,11 @@ std::string setGamepadOptions()
 
     GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
 
+#if GLYPH_MATRIX_INPUT_ENABLED
+    const InputMode previousMode = gamepadOptions.inputMode;
+    const bool usedUsbPort = glyph::usesUsbPort(gamepadOptions, previousMode);
+#endif
+
     readDoc(gamepadOptions.dpadMode, doc, "dpadMode");
     readDoc(gamepadOptions.inputMode, doc, "inputMode");
     readDoc(gamepadOptions.inputDeviceType, doc, "inputDeviceType");
@@ -894,6 +900,11 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.ps4AuthType, doc, "ps4AuthType");
     readDoc(gamepadOptions.ps5AuthType, doc, "ps5AuthType");
     readDoc(gamepadOptions.xinputAuthType, doc, "xinputAuthType");
+#if GLYPH_MATRIX_INPUT_ENABLED
+    // As in the Glyph's menu. Only on a change, so the port can still be turned off afterwards.
+    if (glyph::usesUsbPort(gamepadOptions, gamepadOptions.inputMode) && (!usedUsbPort || gamepadOptions.inputMode != previousMode))
+        Storage::getInstance().getPeripheralOptions().blockUSB0.enabled = true;
+#endif
     readDoc(gamepadOptions.ps4ControllerIDMode, doc, "ps4ControllerIDMode");
     readDoc(gamepadOptions.switchProControllerType, doc, "switchProControllerType");
     readDoc(gamepadOptions.switchProColorPreset, doc, "switchProColorPreset");
