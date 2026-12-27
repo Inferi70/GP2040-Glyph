@@ -57,17 +57,6 @@ static inline pio_sm_config joybus_program_get_config(PIO pio, uint sm, uint off
     return c;
 }
 
-static inline void joybus_program_send_init(
-    PIO pio,
-    uint sm,
-    uint offset,
-    uint pin,
-    pio_sm_config *c
-) {
-    pio_sm_init(pio, sm, offset + joybus_offset_write, c);
-    pio_sm_set_enabled(pio, sm, true);
-}
-
 static inline void joybus_program_receive_init(
     PIO pio,
     uint sm,
