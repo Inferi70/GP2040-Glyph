@@ -66,15 +66,27 @@ MeleeRuleset::MeleeRuleset() : rules(builtInProfile(0)) {}
 
 Output MeleeRuleset::step(const GlyphProfile& profile, uint64_t pressed, uint64_t nowUs)
 {
-    if (nowUs < nextSampleUs)
+    if (nowUs >= nextSampleUs) {
+        nextSampleUs += kSampleUs;
+        if (nextSampleUs <= nowUs) // too late to catch up: time stands still meanwhile, as in that release
+            nextSampleUs = nowUs + kSampleUs;
+        before = limiter;
+    } else if (pressed != sampled) {
+        limiter = before;
+    } else {
         return output;
-    nextSampleUs += kSampleUs;
-    if (nextSampleUs <= nowUs) // too late to catch up: time stands still meanwhile, as in that release
-        nextSampleUs = nowUs + kSampleUs;
+    }
 
+    sampled = pressed;
     rules.buttons = profile.buttons;
     rules.wavedash = profile.wavedash;
-    output = resolver.resolve(rules, pressed);
+    output = limiter.sample(rules, pressed);
+    return output;
+}
+
+Output MeleeLimiter::sample(const GlyphProfile& rules, uint64_t pressed)
+{
+    Output output = resolver.resolve(rules, pressed);
 
     const Position raw = {static_cast<uint8_t>(kCenter + output.leftX), static_cast<uint8_t>(kCenter + output.leftY)};
     const Position stick = limit(raw, activeFunctions(rules, pressed));
@@ -84,7 +96,7 @@ Output MeleeRuleset::step(const GlyphProfile& profile, uint64_t pressed, uint64_
 }
 
 // One pass. The order matters: each part sees what the ones before it left.
-MeleeRuleset::Position MeleeRuleset::limit(Position raw, uint64_t held)
+MeleeLimiter::Position MeleeLimiter::limit(Position raw, uint64_t held)
 {
     now++;
     if (!started) {
@@ -119,7 +131,7 @@ MeleeRuleset::Position MeleeRuleset::limit(Position raw, uint64_t held)
     return stick;
 }
 
-void MeleeRuleset::record(ZoneChange (&history)[kHistory], uint8_t zone, uint16_t time)
+void MeleeLimiter::record(ZoneChange (&history)[kHistory], uint8_t zone, uint16_t time)
 {
     for (int i = kHistory - 1; i > 0; i--)
         history[i] = history[i - 1];
@@ -127,7 +139,7 @@ void MeleeRuleset::record(ZoneChange (&history)[kHistory], uint8_t zone, uint16_
 }
 
 // Moves each axis that is not centered by -1, 0 or 1, with odds of 1:2:1
-MeleeRuleset::Position MeleeRuleset::fuzz(Position target)
+MeleeLimiter::Position MeleeLimiter::fuzz(Position target)
 {
     if (!randomStarted) {
         randomStarted = true;
@@ -147,7 +159,7 @@ MeleeRuleset::Position MeleeRuleset::fuzz(Position target)
 
 // With L or R, a diagonal closer than 27 degrees to an axis goes to 27 degrees.
 // If L or R alone moved the target, travel continues instead of starting over.
-void MeleeRuleset::limitAirdodge(Position raw, uint64_t held)
+void MeleeLimiter::limitAirdodge(Position raw, uint64_t held)
 {
     keepTravel = false;
     if (!(held & kShield)) {
@@ -184,7 +196,7 @@ void MeleeRuleset::limitAirdodge(Position raw, uint64_t held)
 }
 
 // Looks for inputs that would give more than one SDI in the last five zones
-uint8_t MeleeRuleset::findSdi() const
+uint8_t MeleeLimiter::findSdi() const
 {
     const auto& last = sdiHistory;
     // Unlike elapsed() this does not wrap
@@ -246,7 +258,7 @@ uint8_t MeleeRuleset::findSdi() const
 }
 
 // Where the stick is on its way to the target
-MeleeRuleset::Position MeleeRuleset::travelled()
+MeleeLimiter::Position MeleeLimiter::travelled()
 {
     const uint16_t time = elapsed(travel.start, now);
     if (time > travel.ms * kMs)
@@ -260,7 +272,7 @@ MeleeRuleset::Position MeleeRuleset::travelled()
 
 // Crossing from one dash side to the other and staying there for 0.5 to 1.5
 // frames is probably an empty pivot. It counts for 8 frames.
-MeleeRuleset::Pivot MeleeRuleset::findPivot(uint8_t x)
+MeleeLimiter::Pivot MeleeLimiter::findPivot(uint8_t x)
 {
     const uint8_t zone = x <= kCenter - kDash ? ZoneLeft : x >= kCenter + kDash ? ZoneRight : 0;
     auto& last = pivotHistory;
@@ -283,7 +295,7 @@ MeleeRuleset::Pivot MeleeRuleset::findPivot(uint8_t x)
 
 // After a pivot, tilts go to the rim. Up becomes a tap jump, or a forward tilt
 // once the stick has been up too long for that.
-void MeleeRuleset::limitPivot(Position& stick, Pivot pivot)
+void MeleeLimiter::limitPivot(Position& stick, Pivot pivot)
 {
     samplesUp = stick.y > kCenter + kDeadzone ? std::min(samplesUp + 1, 254) : 0;
 
@@ -304,7 +316,7 @@ void MeleeRuleset::limitPivot(Position& stick, Pivot pivot)
 }
 
 // Up-tilt within 3 frames of a crouch becomes a tap jump for 2 frames
-void MeleeRuleset::limitCrouchUptilt(Position& stick)
+void MeleeLimiter::limitCrouchUptilt(Position& stick)
 {
     samplesSinceCrouch = stick.y < kCenter - 50 ? 0 : std::min(samplesSinceCrouch + 1, 100);
     samplesSinceJump = std::min(samplesSinceJump + 1, 100);
@@ -322,7 +334,7 @@ void MeleeRuleset::limitCrouchUptilt(Position& stick)
 }
 
 // Keeps only the cardinal while SDI that uses a diagonal is found
-void MeleeRuleset::lockSdi(Position& stick, uint8_t sdi)
+void MeleeLimiter::lockSdi(Position& stick, uint8_t sdi)
 {
     if (sdi & (SdiTapDiagonal | SdiTapBoth | SdiQuarterCircle)) {
         if (sdi & (ZoneLeft | ZoneRight)) {
@@ -339,7 +351,7 @@ void MeleeRuleset::lockSdi(Position& stick, uint8_t sdi)
     }
 }
 
-void MeleeRuleset::startTravel(Position raw, Position stick)
+void MeleeLimiter::startTravel(Position raw, Position stick)
 {
     lastRaw = raw;
     travel.done = false;

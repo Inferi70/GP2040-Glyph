@@ -1,5 +1,7 @@
 // Runs the real limiter of CarVac's release next to our Ruleset on the same
-// random presses, and requires the same output at every sample.
+// random presses, and requires the same output at every sample. Buttons change
+// at any moment. Ours takes its newest sample again then, so the release gets
+// the buttons that were down when the next sample came.
 //
 //   genesis_limiter_test <seed>
 //
@@ -69,7 +71,7 @@ static std::vector<Hold> play()
         case 3: // crouch, then up
             for (int i = roll(1, 4); i > 0; i--) {
                 holds.push_back({down | maybe(20, side), roll(10, 200)});
-                holds.push_back({maybe(50, down | up), roll(0, 60)});
+                holds.push_back({maybe(50, down | up), roll(0, 110)});
                 holds.push_back({up | modifier | maybe(20, side), roll(5, 200)});
             }
             break;
@@ -117,34 +119,43 @@ int main(int argc, char** argv)
     mode.SetConfig(config, MeleeOptions{});
     oursStart(OursMelee, WIDER);
 
-    uint64_t now = 1000000, due = 0;
-    long samples = 0, calls = 0, moving = 0;
-    Pad want = {};
+    uint64_t now = 1000000, due = 0, held = 0;
+    long samples = 0, calls = 0, again = 0, moving = 0;
+    Pad got = {};
     std::vector<Hold> holds = {{0, roll(1, 65535)}};
     while (samples < 4000000 && failures == 0) {
         for (const Hold& hold : holds) {
-            InputState in;
-            in.buttons = hold.buttons;
-            for (int i = 0; i < hold.samples && failures == 0;) {
+            int extra = hold.samples > 0 ? roll(0, 8) : 0; // the next change comes this many calls after a sample
+            for (int i = 0; (i < hold.samples || extra-- > 0) && failures == 0;) {
                 // The main loop is usually faster than a sample, sometimes slower, and stops while saving
                 now += roll(0, 200000) == 0 ? 400000 : roll(0, 500) == 0 ? roll(500, 3000) : roll(60, 400);
                 calls++;
-                if (now >= due) {
+                const bool newSample = now >= due;
+                if (newSample) {
                     due = due + OursSampleUs > now ? due + OursSampleUs : now + OursSampleUs;
-                    OutputState raw, limited;
-                    mode.UpdateOutputs(in, raw);
-                    limitOutputs(500 / 4, AB_A, in, raw, limited);
-                    want = toPad(limited);
-                    moving += limited.leftStickX != raw.leftStickX || limited.leftStickY != raw.leftStickY;
+                    if (samples > 0) {
+                        InputState in;
+                        in.buttons = held;
+                        OutputState raw, limited;
+                        mode.UpdateOutputs(in, raw);
+                        limitOutputs(500 / 4, AB_A, in, raw, limited);
+                        check(toPad(limited), got, held);
+                        moving += limited.leftStickX != raw.leftStickX || limited.leftStickY != raw.leftStickY;
+                    }
                     samples++;
                     i++;
                 }
-                check(want, oursStep(onGlyph(hold.buttons), now), hold.buttons);
+                const Pad next = oursStep(onGlyph(hold.buttons), now);
+                if (!newSample && hold.buttons == held)
+                    check(got, next, held); // nothing happened
+                again += !newSample && hold.buttons != held;
+                got = next;
+                held = hold.buttons;
             }
         }
         holds = play();
     }
-    printf("%ld samples, %ld calls, stick changed by the limiter in %ld; %s\n", samples, calls, moving,
-        failures ? "ours differs" : "all the same");
+    printf("%ld samples, %ld taken again, %ld calls, stick changed by the limiter in %ld; %s\n", samples, again, calls,
+        moving, failures ? "ours differs" : "all the same");
     return failures != 0;
 }

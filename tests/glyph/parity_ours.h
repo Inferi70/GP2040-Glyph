@@ -16,6 +16,6 @@ void oursStart(int profile, bool otherSticks = false); // with the built-in sett
 void oursLastInputWins();
 Pad oursResolve(uint64_t hayboxButtons);
 
-// The same with the Melee Ruleset. Only calls that are due take a sample.
+// The same with the Melee Ruleset
 constexpr uint32_t OursSampleUs = 562;
 Pad oursStep(uint64_t hayboxButtons, uint64_t nowUs);

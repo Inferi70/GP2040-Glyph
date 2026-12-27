@@ -9,25 +9,20 @@
 // RP2040 (4c0c1d87, or 31430bd3 with Wavedash::Wider). That includes places
 // where the written rules are stricter and quirks that look like mistakes.
 //
+// Only the wait for the next sample is gone. When a button changes between two
+// samples, the newest one is taken again with the buttons as they are now. The
+// output is what that release gives if the change came just before that sample.
+//
 // No hardware calls. Randomness comes from the sample count, as in that
 // release, so the same presses at the same samples give the same output.
 namespace glyph
 {
 
-class MeleeRuleset
+// Everything that one sample hands to the next. A copy of it can go back in time.
+class MeleeLimiter
 {
 public:
-    // That release counts 0.5 ms per limiter pass, but its loop takes this long
-    // on a console, measured on its .uf2 for the Pico. On USB it runs a second
-    // pass for its input viewer, which makes its timers about twice as fast.
-    // We deliberately use the console timing everywhere.
-    static constexpr uint32_t kSampleUs = 562;
-
-    MeleeRuleset();
-
-    // Call as often as possible. Samples the buttons when one is due and
-    // returns the newest output. Uses the profile's buttons and wavedash only.
-    Output step(const GlyphProfile& profile, uint64_t pressed, uint64_t nowUs);
+    Output sample(const GlyphProfile& rules, uint64_t pressed);
 
 private:
     struct Position { uint8_t x = 128, y = 128; }; // as sent to a console, 128 is center
@@ -49,10 +44,7 @@ private:
     void lockSdi(Position& stick, uint8_t sdi);
     void startTravel(Position raw, Position stick);
 
-    GlyphProfile rules; // the built-in Melee Profile with the player's buttons and wavedash
     ProfileResolver resolver;
-    Output output;
-    uint64_t nextSampleUs = 0;
 
     bool started = false;
     uint16_t now = 0; // in samples; it wraps, and that release's behavior after that is kept
@@ -76,6 +68,29 @@ private:
     uint8_t samplesUp = 0;
     uint8_t samplesSinceCrouch = 100, samplesSinceJump = 100;
     bool forcingJump = false;
+};
+
+class MeleeRuleset
+{
+public:
+    // That release counts 0.5 ms per limiter pass, but its loop takes this long
+    // on a console, measured on its .uf2 for the Pico. On USB it runs a second
+    // pass for its input viewer, which makes its timers about twice as fast.
+    // We deliberately use the console timing everywhere.
+    static constexpr uint32_t kSampleUs = 562;
+
+    MeleeRuleset();
+
+    // Call as often as possible. Returns the output for the buttons as they are
+    // now. Uses the profile's buttons and wavedash only.
+    Output step(const GlyphProfile& profile, uint64_t pressed, uint64_t nowUs);
+
+private:
+    GlyphProfile rules; // the built-in Melee Profile with the player's buttons and wavedash
+    MeleeLimiter limiter, before; // after the newest sample, and just before it
+    uint64_t sampled = 0; // the buttons of the newest sample
+    uint64_t nextSampleUs = 0;
+    Output output;
 };
 
 } // namespace glyph
