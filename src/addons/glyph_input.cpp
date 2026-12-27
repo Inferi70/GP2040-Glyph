@@ -5,8 +5,6 @@
 #include "eventmanager.h"
 #include "FlashPROM.h"
 #include "gamepad.h"
-#include "GPRestartEvent.h"
-#include "GPStorageSaveEvent.h"
 #include "glyph/matrix.h"
 #include "glyph/status.h"
 #include "glyph/stick_output.h"
@@ -112,6 +110,21 @@ void GlyphInput::preprocess() {
 
     if (!tournament)
         writeButtons(gamepad);
+}
+
+// Upstream's hotkeys for its own profiles would change nothing, because the buttons are not on pins
+bool GlyphInput::hotkey(GamepadHotkey action, bool pressed) {
+    if (!GLYPH_MATRIX_INPUT_ENABLED)
+        return false;
+    Config& config = Storage::getInstance().getConfig();
+    const int profile = glyph::hotkeyProfile(config.glyphOptions, action);
+    if (profile < 0)
+        return false;
+    if (pressed && profile != static_cast<int>(config.glyphOptions.activeProfile)) {
+        glyph::chooseProfile(config, profile, DriverManager::getInstance().getInputMode() == INPUT_MODE_GAMECUBE);
+        EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
+    }
+    return true;
 }
 
 // A console that starts after the Glyph got its power

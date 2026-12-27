@@ -576,19 +576,10 @@ uint8_t Gamepad::runConfiguredSOCDCleaner(uint8_t dpad) {
  */
 void Gamepad::processHotkeyAction(GamepadHotkey action) {
 	bool reqSave = false;
-#if GLYPH_MATRIX_INPUT_ENABLED
-	// Its buttons are not on pins, so there the profiles below would change nothing
-	Config& config = Storage::getInstance().getConfig();
-	const int profile = glyph::hotkeyProfile(config.glyphOptions, action);
-	if (profile >= 0) {
-		if (action != lastAction && profile != static_cast<int>(config.glyphOptions.activeProfile)) {
-			glyph::chooseProfile(config, profile, DriverManager::getInstance().getInputMode() == INPUT_MODE_GAMECUBE);
-			EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
-		}
+	if (GlyphInput::hotkey(action, action != lastAction)) {
 		lastAction = action;
 		return;
 	}
-#endif
 	switch (action) {
 		case HOTKEY_DPAD_DIGITAL:
 			if (action != lastAction) {

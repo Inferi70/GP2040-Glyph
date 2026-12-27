@@ -32,6 +32,7 @@ public:
 
     void finish(); // GP2040 calls this after every add-on and hotkey
     void centerSticks(); // and this just before the driver
+    static bool hotkey(GamepadHotkey action, bool pressed); // Gamepad asks first: true if it was one for a Glyph's Profile
 
     bool canSave() const { return saveTiming.canSave(); } // GP2040 holds a save until then
 private:
