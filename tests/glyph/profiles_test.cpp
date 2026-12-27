@@ -449,7 +449,7 @@ static void testSettings()
     damaged.buttons.bytes[RT1] = 255;
     damaged.socd.bytes[0] = 99;
     damaged.sticks.bytes[1] = 200;
-    damaged.palette.size = 5;
+    damaged.palette.size = 0;
     damaged.wavedash = 9;
     damaged.rivals2Sticks = 9;
     damaged.tournament = true; // Ultimate has no Ruleset
@@ -465,6 +465,30 @@ static void testSettings()
     CHECK(damaged.rivals2Sticks == static_cast<uint8_t>(Rivals2Sticks::Ours));
     CHECK(loaded.profiles[1].game == static_cast<uint8_t>(Game::Melee));
     CHECK(loaded.activeProfile == 0);
+}
+
+// A field that has grown since the settings were saved: what was saved stays, the rest is as in the built-in Profile
+static void testGrownFields()
+{
+    static GlyphOptions options = GlyphOptions_init_zero;
+    initOptions(options);
+    GlyphProfile& profile = options.profiles[UltimateIndex];
+    const GlyphProfile fresh = profile;
+    setFunction(profile, LF1, Function::B3);
+    profile.buttons.size -= 2;
+    profile.buttons.bytes[ButtonCount - 1] = 0; // what is after the end is not read
+    profile.sticks.bytes[GLYPH_STICK_UP] = 77;
+    profile.sticks.size -= 2;
+    setStickValue(profile, StickList::Usb, GLYPH_STICK_UP, 1234);
+    profile.usbSticks.size -= 4;
+    memset(profile.usbSticks.bytes + profile.usbSticks.size, 0xFF, 4);
+    initOptions(options);
+    CHECK(profile.buttons.size == ButtonCount && profile.buttons.bytes[LF1] == static_cast<uint8_t>(Function::B3));
+    CHECK(profile.buttons.bytes[ButtonCount - 1] == fresh.buttons.bytes[ButtonCount - 1]);
+    CHECK(profile.sticks.size == sizeof(StickValues) && profile.sticks.bytes[GLYPH_STICK_UP] == 77);
+    CHECK(stickValue(profile, StickList::Usb, GLYPH_STICK_UP) == 1234);
+    CHECK(profile.usbSticks.size == fresh.usbSticks.size);
+    CHECK(memcmp(profile.usbSticks.bytes + 2, fresh.usbSticks.bytes + 2, sizeof(fresh.usbSticks.bytes) - 2) == 0);
 }
 
 static void testReset()
@@ -762,6 +786,7 @@ int main()
     testUsbConversion();
     testRoom();
     testSettings();
+    testGrownFields();
     testReset();
     testMenuButtons();
     printf("glyphOptions: up to %d bytes, Config: up to %d bytes\n", (int)GlyphOptions_size, (int)Config_size);

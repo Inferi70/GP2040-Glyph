@@ -196,7 +196,9 @@ static void testWrongValues()
     CHECK(wrong("\"lastInputMode\":100") == "lastInputMode" && wrong("\"lastInputMode\":18") == "lastInputMode" && wrong("\"lastInputMode\":356") == "lastInputMode");
 
     CHECK(wrong(game + bytes("buttons", brawl.buttons, {{0, 52}})) == "" && wrong(game + bytes("buttons", brawl.buttons, {{41, 53}})) == "buttons");
-    CHECK(wrong("\"buttons\":\"AAAA\"") == "buttons" && wrong("\"buttons\":\"\"") == "buttons" && wrong("\"buttons\":[1,2]") == "buttons");
+    // Fewer bytes are from before a field grew, but none, too many, or half of a USB value are wrong
+    CHECK(wrong("\"buttons\":\"AAAA\"") == "" && wrong("\"buttons\":\"\"") == "buttons" && wrong("\"buttons\":[1,2]") == "buttons");
+    CHECK(wrong("\"socd\":\"AAAAAAAAAAAA\"") == "socd");
     CHECK(wrong("\"socd\":\"AAAA====\"") == "socd" && wrong("\"socd\":\"AAAA*AAA\"") == "socd" && wrong("\"socd\":null") == "socd");
     // Up Wins is for up and down, Send Both for the D-pad
     CHECK(wrong(game + bytes("socd", brawl.socd, {{DpadVertical, SOCD_AXIS_MODE_UP_PRIORITY}, {DpadHorizontal, SOCD_AXIS_MODE_OFF}})) == "");
@@ -214,7 +216,7 @@ static void testWrongValues()
     CHECK(wrong("\"usbSticks\":\"AAAA\"") == "usbSticks" && wrong("\"usbSticks\":null") == "usbSticks");
     // The first color stays black
     CHECK(wrong(bytes("palette", brawl.palette, {{3, 255}, {47, 255}})) == "" && wrong(bytes("palette", brawl.palette, {{2, 1}})) == "palette");
-    CHECK(wrong("\"buttonColors\":\"AAAA\"") == "buttonColors");
+    CHECK(wrong("\"buttonColors\":\"" + std::string(32, 'A') + "\"") == "buttonColors");
 }
 
 static void testTournament()

@@ -73,16 +73,13 @@ bool read(JsonObjectConst json, const char* key, uint32_t end, Number& value)
 }
 
 template <typename Field>
-bool read(JsonObjectConst json, const char* key, Field& field)
+bool readBytes(JsonObjectConst json, const char* key, Field& field, size_t valueSize = 1)
 {
     if (!json.containsKey(key))
         return true;
     const char* text = json[key];
     std::string bytes;
-    if (text == nullptr || !Base64::Decode(text, strlen(text), bytes) || bytes.size() != sizeof(field.bytes))
-        return false;
-    memcpy(field.bytes, bytes.data(), sizeof(field.bytes));
-    return true;
+    return text != nullptr && Base64::Decode(text, strlen(text), bytes) && takeBytes(field, bytes.data(), bytes.size(), valueSize);
 }
 
 bool readName(JsonObjectConst json, GlyphProfile& profile)
@@ -122,14 +119,13 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
         return "lastInputMode";
     profile.lastInputMode = static_cast<InputMode>(mode);
 
-    if (!read(json, "buttons", profile.buttons)) return "buttons";
-    if (!read(json, "socd", profile.socd)) return "socd";
-    if (!read(json, "sticks", profile.sticks)) return "sticks";
-    if (!json.containsKey("usbSticks")) // an older backup
-        convertToUsb(profile);
-    if (!read(json, "usbSticks", profile.usbSticks)) return "usbSticks";
-    if (!read(json, "palette", profile.palette)) return "palette";
-    if (!read(json, "buttonColors", profile.buttonColors)) return "buttonColors";
+    if (!readBytes(json, "buttons", profile.buttons)) return "buttons";
+    if (!readBytes(json, "socd", profile.socd)) return "socd";
+    if (!readBytes(json, "sticks", profile.sticks)) return "sticks";
+    convertToUsb(profile); // for what an older backup does not have
+    if (!readBytes(json, "usbSticks", profile.usbSticks, sizeof(uint16_t))) return "usbSticks";
+    if (!readBytes(json, "palette", profile.palette)) return "palette";
+    if (!readBytes(json, "buttonColors", profile.buttonColors)) return "buttonColors";
     if (const char* field = invalidField(profile))
         return field;
 

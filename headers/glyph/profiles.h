@@ -5,6 +5,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 // Turns pressed Glyph buttons into a controller state, using the values of a
 // Profile. No hardware calls, so it also runs in the PC tests.
@@ -116,6 +117,17 @@ static_assert(sizeof(GlyphProfile::sticks.bytes) == sizeof(StickValues));
 static_assert(sizeof(GlyphProfile::usbSticks.bytes) == sizeof(UsbStickValues));
 static_assert(sizeof(GlyphProfile::palette.bytes) == PaletteColors * 3);
 static_assert(sizeof(GlyphProfile::buttonColors.bytes) == (ButtonCount + 1) / 2);
+
+// Takes over the saved bytes of a field. Those from before the field grew are fewer, and the rest stays as it is.
+// Returns false, and changes nothing, if there are none, too many, or half a value of `valueSize` bytes.
+template <typename Field>
+bool takeBytes(Field& field, const void* saved, size_t size, size_t valueSize = 1)
+{
+    if (size == 0 || size > sizeof(field.bytes) || size % valueSize != 0)
+        return false;
+    memcpy(field.bytes, saved, size);
+    return true;
+}
 
 struct Output {
     uint32_t buttons = 0; // GAMEPAD_MASK_*

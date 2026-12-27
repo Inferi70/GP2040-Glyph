@@ -449,12 +449,16 @@ void copyBytes(Field& field, const void* source)
     field.size = sizeof(field.bytes);
 }
 
-// Keeps a loaded byte field only if it has the layout this firmware uses
+// What a loaded byte field does not have comes from the fallback
 template <typename Field>
-void repairBytes(bool& hasField, Field& field, const Field& fallback)
+void repairBytes(bool& hasField, Field& field, const Field& fallback, size_t valueSize = 1)
 {
-    if (!hasField || field.size != sizeof(field.bytes))
+    if (!hasField || field.size != sizeof(field.bytes)) {
+        const Field saved = field;
         field = fallback;
+        if (hasField)
+            takeBytes(field, saved.bytes, saved.size, valueSize);
+    }
     hasField = true;
 }
 
@@ -507,8 +511,11 @@ void repairProfile(GlyphProfile& profile)
     }
     for (uint8_t& value : profile.sticks.bytes)
         value = std::min(value, kMaxStickValue);
-    if (!profile.has_usbSticks || profile.usbSticks.size != sizeof(profile.usbSticks.bytes))
-        convertToUsb(profile); // saved before there were USB values
+    if (!profile.has_usbSticks || profile.usbSticks.size != sizeof(profile.usbSticks.bytes)) { // saved before there were all of them
+        GlyphProfile converted = profile;
+        convertToUsb(converted);
+        repairBytes(profile.has_usbSticks, profile.usbSticks, converted.usbSticks, sizeof(uint16_t));
+    }
 }
 
 } // namespace
