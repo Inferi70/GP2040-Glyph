@@ -858,11 +858,6 @@ std::string setGamepadOptions()
 
     GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
 
-#if GLYPH_MATRIX_INPUT_ENABLED
-    const InputMode previousMode = gamepadOptions.inputMode;
-    const bool usedUsbPort = glyph::usesUsbPort(gamepadOptions, previousMode);
-#endif
-
     readDoc(gamepadOptions.dpadMode, doc, "dpadMode");
     readDoc(gamepadOptions.inputMode, doc, "inputMode");
     readDoc(gamepadOptions.inputDeviceType, doc, "inputDeviceType");
@@ -903,11 +898,6 @@ std::string setGamepadOptions()
     readDoc(gamepadOptions.ps4AuthType, doc, "ps4AuthType");
     readDoc(gamepadOptions.ps5AuthType, doc, "ps5AuthType");
     readDoc(gamepadOptions.xinputAuthType, doc, "xinputAuthType");
-#if GLYPH_MATRIX_INPUT_ENABLED
-    // As in the Glyph's menu. Only on a change, so the port can still be turned off afterwards.
-    if (!usedUsbPort || gamepadOptions.inputMode != previousMode)
-        glyph::chooseMode(Storage::getInstance().getConfig(), gamepadOptions.inputMode);
-#endif
     readDoc(gamepadOptions.ps4ControllerIDMode, doc, "ps4ControllerIDMode");
     readDoc(gamepadOptions.switchProControllerType, doc, "switchProControllerType");
     readDoc(gamepadOptions.switchProColorPreset, doc, "switchProColorPreset");
@@ -3721,11 +3711,30 @@ std::string setGlyphOptions()
         EventManager::getInstance().triggerEvent(new GPStorageSaveEvent(true));
     return reply;
 }
+
+// As in the Glyph's menu, the USB port follows the console. Only on a change, so it can still be turned off afterwards.
+std::string setGlyphGamepadOptions()
+{
+    Config& config = Storage::getInstance().getConfig();
+    const InputMode previousMode = config.gamepadOptions.inputMode;
+    const bool usedUsbPort = glyph::usesUsbPort(config.gamepadOptions, previousMode);
+    const std::string reply = setGamepadOptions(); // the save it asks for comes later, with the port in it
+    if (!usedUsbPort || config.gamepadOptions.inputMode != previousMode)
+        glyph::chooseMode(config, config.gamepadOptions.inputMode);
+    return reply;
+}
 #endif
 
 typedef std::string (*HandlerFuncPtr)();
 static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
 {
+#if GLYPH_MATRIX_INPUT_ENABLED
+    { "/api/setGamepadOptions", setGlyphGamepadOptions }, // instead of upstream's below, as the first match counts
+    { "/api/getGlyphOptions", getGlyphOptions },
+    { "/api/getGlyphBuiltIns", getGlyphBuiltIns },
+    { "/api/getGlyphConsoles", getGlyphConsoles },
+    { "/api/setGlyphOptions", setGlyphOptions },
+#endif
     { "/api/setDisplayOptions", setDisplayOptions },
     { "/api/setPreviewDisplayOptions", setPreviewDisplayOptions },
     { "/api/setGamepadOptions", setGamepadOptions },
@@ -3795,12 +3804,6 @@ static const std::pair<const char*, HandlerFuncPtr> handlerFuncs[] =
     { "/api/getBoardDefinition", getBoardDefinition },
     { "/api/getBootModeOptions", getBootModeOptions },
     { "/api/setBootModeOptions", setBootModeOptions },
-#if GLYPH_MATRIX_INPUT_ENABLED
-    { "/api/getGlyphOptions", getGlyphOptions },
-    { "/api/getGlyphBuiltIns", getGlyphBuiltIns },
-    { "/api/getGlyphConsoles", getGlyphConsoles },
-    { "/api/setGlyphOptions", setGlyphOptions },
-#endif
 #if !defined(NDEBUG)
     { "/api/echo", echo },
 #endif
