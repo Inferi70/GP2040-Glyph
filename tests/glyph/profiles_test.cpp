@@ -592,6 +592,32 @@ static void testChoosing()
     CHECK(!chooseMode(config, INPUT_MODE_XINPUT) && port); // and stays on
 }
 
+static void testProfileHotkeys()
+{
+    static Config config = Config_init_zero;
+    initOptions(config.glyphOptions);
+    GlyphOptions& options = config.glyphOptions;
+    const int count = options.profiles_count;
+    CHECK(count == 8 && hotkeyProfile(options, HOTKEY_NEXT_PROFILE) == 1 && hotkeyProfile(options, HOTKEY_PREVIOUS_PROFILE) == 7);
+    options.activeProfile = 7;
+    CHECK(hotkeyProfile(options, HOTKEY_NEXT_PROFILE) == 0 && hotkeyProfile(options, HOTKEY_PREVIOUS_PROFILE) == 6);
+    CHECK(hotkeyProfile(options, HOTKEY_LOAD_PROFILE_1) == 0 && hotkeyProfile(options, HOTKEY_LOAD_PROFILE_4) == 3);
+    CHECK(hotkeyProfile(options, HOTKEY_LOAD_PROFILE_5) == 4 && hotkeyProfile(options, HOTKEY_LOAD_PROFILE_6) == 5);
+    CHECK(hotkeyProfile(options, HOTKEY_HOME_BUTTON) == -1 && hotkeyProfile(options, HOTKEY_NONE) == -1);
+    options.profiles_count = 2;
+    options.activeProfile = 1;
+    CHECK(hotkeyProfile(options, HOTKEY_LOAD_PROFILE_3) == 1); // there is none
+
+    // The menu offers what a Profile was last plugged into
+    config.gamepadOptions.inputMode = INPUT_MODE_SWITCH_PRO;
+    config.gamepadOptions.switchProControllerType = SWITCH_PRO_CONTROLLER_TYPE_N64;
+    chooseProfile(config, 0, false);
+    CHECK(options.activeProfile == 0 && options.profiles[1].lastInputMode == INPUT_MODE_SWITCH_PRO &&
+        options.profiles[1].lastInputType == SWITCH_PRO_CONTROLLER_TYPE_N64);
+    chooseProfile(config, 1, true); // on a GameCube
+    CHECK(options.activeProfile == 1 && options.profiles[0].lastInputMode == INPUT_MODE_CONFIG);
+}
+
 static void testSaveTiming()
 {
     const uint64_t start = 1000000, idle = SaveTiming::kIdleUs;
@@ -723,6 +749,7 @@ int main()
     testValues();
     testControllers();
     testChoosing();
+    testProfileHotkeys();
     testSaveTiming();
     testUpstreamOutput();
     testColors();

@@ -103,4 +103,32 @@ bool chooseController(Config& config, const Controller& controller)
     return chooseMode(config, controller.mode);
 }
 
+void chooseProfile(Config& config, uint8_t index, bool console)
+{
+    GlyphOptions& options = config.glyphOptions;
+    if (!console) {
+        GlyphProfile& last = options.profiles[options.activeProfile];
+        last.lastInputMode = config.gamepadOptions.inputMode;
+        last.lastInputType = controllerType(config.gamepadOptions, config.gamepadOptions.inputMode);
+    }
+    options.activeProfile = index;
+}
+
+int hotkeyProfile(const GlyphOptions& options, GamepadHotkey action)
+{
+    const int count = options.profiles_count, active = options.activeProfile;
+    const auto load = [=](int index) { return index < count ? index : active; };
+    switch (action) {
+        case HOTKEY_LOAD_PROFILE_1: return load(0);
+        case HOTKEY_LOAD_PROFILE_2: return load(1);
+        case HOTKEY_LOAD_PROFILE_3: return load(2);
+        case HOTKEY_LOAD_PROFILE_4: return load(3);
+        case HOTKEY_LOAD_PROFILE_5: return load(4);
+        case HOTKEY_LOAD_PROFILE_6: return load(5);
+        case HOTKEY_NEXT_PROFILE: return (active + 1) % count;
+        case HOTKEY_PREVIOUS_PROFILE: return (active + count - 1) % count;
+        default: return -1;
+    }
+}
+
 } // namespace glyph

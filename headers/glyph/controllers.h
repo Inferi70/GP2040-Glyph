@@ -135,6 +135,14 @@ bool usesUsbPort(const GamepadOptions& options, InputMode mode);
 bool chooseMode(Config& config, InputMode mode); // with the controller type that is set for it
 bool chooseController(Config& config, const Controller& controller);
 
+// Switches to another Profile, from the menu or with a hotkey. The one until now remembers what it was plugged
+// into, for the menu to offer later. A console is found by itself, so it is not remembered. The caller saves.
+void chooseProfile(Config& config, uint8_t index, bool console);
+
+// Where upstream's hotkeys for its own profiles go on a Glyph: the Profiles in the order of the menu.
+// The one in use if there is no such Profile, and -1 for every other hotkey.
+int hotkeyProfile(const GlyphOptions& options, GamepadHotkey action);
+
 } // namespace glyph
 
 #endif

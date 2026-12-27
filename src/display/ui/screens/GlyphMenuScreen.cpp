@@ -653,13 +653,9 @@ void GlyphMenuScreen::chooseProfile(uint8_t index) {
 
     const GamepadOptions& gamepadOptions = Storage::getInstance().getGamepadOptions();
     const uint8_t type = controllerType(gamepadOptions, gamepadOptions.inputMode);
-    // A console is found by itself, so there is nothing to remember or to offer
+    // A console is found by itself, so there is nothing to offer
     const bool usb = currentMode() != INPUT_MODE_GAMECUBE;
-    if (usb) {
-        profile().lastInputMode = gamepadOptions.inputMode;
-        profile().lastInputType = type;
-    }
-    options.activeProfile = index;
+    glyph::chooseProfile(Storage::getInstance().getConfig(), index, !usb);
     save();
     home();
 

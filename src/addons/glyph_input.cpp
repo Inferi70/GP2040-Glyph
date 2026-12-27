@@ -17,6 +17,7 @@ void GlyphInput::setup() {
     if (GLYPH_MATRIX_INPUT_ENABLED)
         glyph::setupMatrix();
     findTriggerPins();
+    activeProfile = Storage::getInstance().getConfig().glyphOptions.activeProfile;
 }
 
 // Upstream only starts turbo and macros from pins. Nothing is connected to the
@@ -63,7 +64,8 @@ void GlyphInput::preprocess() {
     const GlyphProfile& profile = glyphOptions.profiles[glyphOptions.activeProfile];
     const InputMode mode = DriverManager::getInstance().getInputMode();
 
-    if (activeProfile != glyphOptions.activeProfile) {
+    const bool switched = activeProfile != glyphOptions.activeProfile;
+    if (switched) {
         activeProfile = glyphOptions.activeProfile;
         resolver.reset();
     }
@@ -74,6 +76,8 @@ void GlyphInput::preprocess() {
     uint64_t pressed = debouncer.update(glyph::scanMatrix(), getMicro(), options.debounceDelay * 1000);
     glyph::status.presses = glyph::status.presses ^ (pressed & ~glyph::status.pressed);
     glyph::status.pressed = pressed;
+    if (switched && tournament)
+        ignored |= pressed; // the buttons of the hotkey that switched to it: a Ruleset would send them to the game
     console = mode == INPUT_MODE_GAMECUBE;
     if (mode != INPUT_MODE_CONFIG) // it has a screen of its own
         pressed = updateMenu(pressed);
