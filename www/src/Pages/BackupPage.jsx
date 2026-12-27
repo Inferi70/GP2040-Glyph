@@ -100,6 +100,7 @@ export default function BackupPage() {
 	const { isGlyph, load: loadGlyph } = useGlyphStore();
 	const apiBinding = isGlyph ? GLYPH_API_BINDING : API_BINDING;
 	const [glyphRefusal, setGlyphRefusal] = useState(null);
+	const [failed, setFailed] = useState([]); // the parts that could not be restored
 
 	const inputFileSelect = useRef();
 
@@ -148,13 +149,13 @@ export default function BackupPage() {
 	const restoreGlyph = async (options) => {
 		const reply = await setGlyphOptions(options);
 		if (!reply.success) {
-			setLoadMessage('');
 			setGlyphRefusal({ reply, options });
 		} else {
 			await loadGlyph(); // the Glyph page may still have the old ones
 		}
 		const glyph = await getGlyphOptions();
 		setOptionStateData((prev) => ({ ...prev, glyph }));
+		return reply.success;
 	};
 
 	const validateValues = (data, nextData) => {
@@ -166,18 +167,26 @@ export default function BackupPage() {
 		return merge(cloneDeep(data), nextData);
 	};
 
+	// Returns the parts that failed
 	const setOptionsToAPIStorage = async (options) => {
 		setGlyphRefusal(null);
+		const failed = [];
 		for (const [key, func] of Object.entries(apiBinding)) {
 			const values = options[key];
 			if (values) {
 				try {
-					await (key === 'glyph' ? restoreGlyph : func.set)(values);
+					const result = await (key === 'glyph' ? restoreGlyph : func.set)(
+						values,
+					);
+					// Most of them do not throw, but return false, nothing or the board's error
+					if (!result || result.error) failed.push(key);
 				} catch (error) {
-					setNoticeMessage(`Failed to set ${key} options: ${error.message}`);
+					console.error(error);
+					failed.push(key);
 				}
 			}
 		}
+		return failed;
 	};
 
 	const handleSave = async () => {
@@ -225,7 +234,7 @@ export default function BackupPage() {
 		const fileName = input.files[0].name;
 
 		let reader = new FileReader();
-		reader.onload = function () {
+		reader.onload = async function () {
 			let fileData = undefined;
 			try {
 				fileData = JSON.parse(reader.result);
@@ -255,11 +264,14 @@ export default function BackupPage() {
 				const nextOptions = { ...optionState, ...filteredData };
 				setOptionStateData(nextOptions);
 
-				// write to internal storage
-				setOptionsToAPIStorage(filteredData); // Only send the filtered data, not the entire state
-
-				setLoadMessage(`Loaded ${fileName}`);
+				setLoadMessage(`Loading ${fileName}...`);
 				setNoticeMessage('');
+				setFailed([]);
+
+				// write to internal storage
+				const failed = await setOptionsToAPIStorage(filteredData); // Only send the filtered data, not the entire state
+				setFailed(failed);
+				setLoadMessage(failed.length > 0 ? '' : `Loaded ${fileName}`);
 
 				setTimeout(() => {
 					setLoadMessage('');
@@ -343,12 +355,25 @@ export default function BackupPage() {
 						name={
 							glyphRefusal.options.profiles?.[glyphRefusal.reply.profile]?.name
 						}
-						onTurnOff={() => {
+						onTurnOff={async () => {
 							const options = cloneDeep(glyphRefusal.options);
 							options.profiles[glyphRefusal.reply.profile].tournament = false;
-							setOptionsToAPIStorage({ glyph: options });
+							const failed = await setOptionsToAPIStorage({ glyph: options });
+							setFailed((prev) => [
+								...prev.filter((key) => key !== 'glyph'),
+								...failed,
+							]);
 						}}
 					/>
+				)}
+				{failed.length > 0 && (
+					<Alert variant="danger">
+						{t('BackupPage:failed-text', {
+							names: failed
+								.map((key) => t(`BackupPage:api-${key}-text`))
+								.join(', '),
+						})}
+					</Alert>
 				)}
 				<div className="alert alert-warning">
 					{t(`BackupPage:pin-version-warning-text`)}
