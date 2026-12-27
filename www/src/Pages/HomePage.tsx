@@ -2,11 +2,13 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ProgressBar } from 'react-bootstrap';
 
+import useGlyphStore from '../Store/useGlyphStore';
 import useSystemStats from '../Store/useSystemStats';
 import Section from '../Components/Section';
 
 export default function HomePage() {
 	const { t } = useTranslation('');
+	const isGlyph = useGlyphStore(({ isGlyph }) => isGlyph); // official releases have no file for it
 	const {
 		latestVersion,
 		latestDownloadUrl,
@@ -45,7 +47,8 @@ export default function HomePage() {
 					<div className="system-text">
 						{t('HomePage:latest-text', { version: latestVersion })}
 					</div>
-					{latestVersion &&
+					{!isGlyph &&
+						latestVersion &&
 						currentVersion?.split('-').length == 1 &&
 						currentVersion !== latestVersion && (
 							<div className="mt-3 mb-3">

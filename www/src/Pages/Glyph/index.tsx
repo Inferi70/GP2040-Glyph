@@ -47,6 +47,7 @@ export default function GlyphPage() {
 	const [offer, setOffer] = useState<Offer>();
 	const [reply, setReply] = useState<GlyphReply>();
 	const [status, setStatus] = useState('');
+	const [saving, setSaving] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	const start = () => {
@@ -112,6 +113,7 @@ export default function GlyphPage() {
 	};
 	const handleSave = async () => {
 		clearMessages();
+		setSaving(true);
 		setStatus(t('saving'));
 		try {
 			const reply = await save();
@@ -122,6 +124,8 @@ export default function GlyphPage() {
 				setChosen(reply.profile);
 		} catch {
 			setStatus(t('save-failed'));
+		} finally {
+			setSaving(false);
 		}
 	};
 
@@ -256,7 +260,10 @@ export default function GlyphPage() {
 					)}
 					<div className="d-flex align-items-center gap-2 flex-wrap">
 						{/* Saving now would drop the change that the question is about */}
-						<Button onClick={handleSave} disabled={offer !== undefined}>
+						<Button
+							onClick={handleSave}
+							disabled={saving || offer !== undefined}
+						>
 							{t('save-label')}
 						</Button>
 						<Button

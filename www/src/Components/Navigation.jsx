@@ -29,6 +29,7 @@ const Navigation = () => {
 	const { buttonLabels, setButtonLabels } = useContext(AppContext);
 
 	const isGlyph = useGlyphStore(({ isGlyph }) => isGlyph);
+	const isUnsaved = useGlyphStore(({ draft, saved }) => draft !== saved);
 
 	const [show, setShow] = useState(false);
 	const [isRebooting, setIsRebooting] = useState(null); // null because we want the button to assume untouched state
@@ -191,6 +192,7 @@ const Navigation = () => {
 						: t('Navigation:reboot-modal-body')}
 					{isGlyph && isRebooting === null && (
 						<Alert variant="warning" className="mt-3 mb-0">
+							{isUnsaved && <p>{t('Glyph:reboot-unsaved')}</p>}
 							<p>{t('Glyph:backup-before-update')}</p>
 							<Button
 								as={Link}

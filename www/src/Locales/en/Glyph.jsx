@@ -21,7 +21,8 @@ export default {
 	'not-saved': 'Not saved yet',
 	'all-saved': 'Everything is saved',
 	saving: 'Saving',
-	'save-failed': 'Not saved. The Glyph did not answer.',
+	'save-failed':
+		'The Glyph did not answer, so this may not be saved. Try again.',
 	'refused-title': 'Not saved. The Glyph refused these settings.',
 	'refused-where': 'Profile {{name}}: {{what}}',
 	'refused-turn-off': 'Turn Tournament off for {{name}} and save',
@@ -126,11 +127,12 @@ export default {
 	'copy-label': 'Copy',
 	'move-up-label': 'Move up',
 	'move-down-label': 'Move down',
-	'reset-label': 'Reset to default',
+	'reset-label': 'Reset Profile',
 	'delete-label': 'Delete',
 	'delete-confirm': 'Delete {{name}}?',
 	'all-profiles-title': 'For all Profiles',
-	'button-viewer-label': 'Show pressed buttons on the playing screen',
+	'button-viewer-label':
+		'Button Viewer: show pressed buttons on the playing screen',
 
 	'buttons-intro': 'Click a button, then choose what it does.',
 	'buttons-none-chosen': 'No button chosen',
@@ -287,6 +289,8 @@ export default {
 	'plot-modx': '+ ModX',
 	'plot-side': 'one direction',
 
+	'reboot-unsaved':
+		'Your changes on the Glyph page are not saved yet. Save them first, or they are lost when you close this page.',
 	'backup-before-update':
 		'Updating the firmware with USB (BOOTSEL)? Save a backup of your settings to your PC first. If something goes wrong, you can load it again.',
 	'backup-open': 'Open the backup page',
@@ -296,8 +300,8 @@ export default {
 		game: {
 			title: 'What each Game does',
 			intro: [
-				'The Game decides three things: what Reset to default gives you, how some buttons work together, and which extra choices you see.',
-				'Changing the Game keeps your buttons and stick values. To get the ones made for that game, use Reset to default afterwards.',
+				'The Game decides three things: what Reset Profile gives you, how some buttons work together, and which extra choices you see.',
+				'Changing the Game keeps your buttons and stick values. To get the ones made for that game, use Reset Profile afterwards.',
 			],
 		},
 		buttons: {
@@ -370,7 +374,7 @@ export default {
 				],
 				[
 					'More than one fits',
-					'The first that has a value counts. One direction: A, shield, B (only to the side), alone. Diagonal: shield, A, C with B, C, B, alone. In Brawl / Project M, C comes before shield.',
+					'The first that has a value counts. One direction: A, shield, B (only to the side), alone. Diagonal: shield, A, C with B, C, B, alone. With shield and B held, a “+ B” to the side replaces the X of the shield value, unless “+ shield + B” has one. In Brawl / Project M, C comes before shield.',
 				],
 				[
 					'The picture',
@@ -412,7 +416,7 @@ export default {
 			items: [
 				[
 					'The number',
-					'How far R is pressed: 0 is not at all, and a full L or R press sends 140.',
+					'How far R is pressed: 0 is not at all, and a full L or R press sends 140. On a GameCube with “Send how far L and R are pressed” off, a full press sends 255.',
 				],
 				[
 					'Works on',
@@ -492,7 +496,8 @@ export default {
 
 	'light-shield': 'Light shield',
 	'mid-shield': 'Mid shield',
-	'shields-help': 'A full L or R press always sends 140.',
+	'shields-help':
+		'A full L or R press sends 140, or 255 on a GameCube with the switch below off.',
 	'analog-label': 'Send how far L and R are pressed',
 	'analog-help':
 		'Off: L and R are only on or off, and the shields above do nothing. Tournament always works as if this is on.',

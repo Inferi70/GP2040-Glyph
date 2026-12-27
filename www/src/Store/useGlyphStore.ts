@@ -68,8 +68,15 @@ export const hasOwnValues = (
 // As the Glyph sends and takes them, which is also how they are in a backup
 export const getGlyphOptions = async () =>
 	(await Http.get(`${baseUrl}/api/getGlyphOptions`)).data;
-export const setGlyphOptions = async (options: unknown): Promise<GlyphReply> =>
-	(await Http.post(`${baseUrl}/api/setGlyphOptions`, options)).data;
+export const setGlyphOptions = async (
+	options: unknown,
+): Promise<GlyphReply> => {
+	const noAnswer = new Promise<never>((_, reject) =>
+		setTimeout(() => reject(new Error('The Glyph did not answer')), 15000),
+	);
+	const sent = Http.post(`${baseUrl}/api/setGlyphOptions`, options);
+	return (await Promise.race([sent, noAnswer])).data;
+};
 
 type State = {
 	isGlyph?: boolean; // not known yet if undefined
@@ -155,5 +162,11 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 		return reply;
 	},
 }));
+
+// Closing or reloading the page asks first while there is something to save
+window.addEventListener('beforeunload', (event) => {
+	const { draft, saved } = useGlyphStore.getState();
+	if (draft !== saved) event.preventDefault();
+});
 
 export default useGlyphStore;
