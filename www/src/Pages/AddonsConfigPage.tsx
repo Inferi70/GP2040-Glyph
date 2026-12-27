@@ -260,7 +260,7 @@ export default function AddonsConfigPage() {
 		});
 		sanitizeData(resultObject);
 		const success = await WebApi.setAddonsOptions(resultObject);
-		setStoredData(JSON.parse(JSON.stringify(values))); // Update to reflect saved data
+		if (success) setStoredData(JSON.parse(JSON.stringify(values))); // Update to reflect saved data
 		setSaveMessage(
 			success
 				? t('Common:saved-success-message')

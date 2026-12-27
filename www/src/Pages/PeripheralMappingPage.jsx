@@ -64,7 +64,7 @@ const schema = yup
 		},
 	);
 
-const FormContext = () => {
+const FormContext = ({ setLoaded }) => {
 	const { values, setValues } = useFormikContext();
 	const { setLoading } = useContext(AppContext);
 
@@ -72,10 +72,12 @@ const FormContext = () => {
 		async function fetchData() {
 			await WebApi.getGamepadOptions(setLoading);
 			const peripheralOptions = await WebApi.getPeripheralOptions(setLoading);
+			if (!peripheralOptions) return setLoaded(false);
 
 			const usb0 = peripheralOptions.peripheral.usb0;
 			usb0.dm = usb0.dp < 0 ? -1 : usb0.dp + (usb0.order ? -1 : 1);
 			setValues(peripheralOptions);
+			setLoaded(true);
 		}
 		fetchData();
 	}, [setValues]);
@@ -88,6 +90,7 @@ const FormContext = () => {
 export default function PeripheralMappingPage() {
 	const { setButtonLabels, usedPins } = useContext(AppContext);
 	const [saveMessage, setSaveMessage] = useState('');
+	const [loaded, setLoaded] = useState(); // undefined until the answer, false if it failed
 
 	const { boardDefinition, getBoardDefinition } = useBoardDefinition();
 
@@ -105,10 +108,14 @@ export default function PeripheralMappingPage() {
 	const onSuccess = async (values) => {
 		const cleanValues = schema.cast(values);
 		const { dm, ...usb0 } = cleanValues.peripheral.usb0;
-		cleanValues.peripheral.usb0 = { ...usb0, order: dm < usb0.dp ? 1 : 0 };
-		console.dir(cleanValues);
-
-		const success = await WebApi.setPeripheralOptions(cleanValues);
+		// A copy: cast() can return the form's own values, and the next save needs dm
+		const success = await WebApi.setPeripheralOptions({
+			...cleanValues,
+			peripheral: {
+				...cleanValues.peripheral,
+				usb0: { ...usb0, order: dm < usb0.dp ? 1 : 0 },
+			},
+		});
 
 		setSaveMessage(
 			success
@@ -178,7 +185,13 @@ export default function PeripheralMappingPage() {
 			{({ errors, handleSubmit, setFieldValue, values }) =>
 				console.log('errors', errors) || (
 					<div>
-						<Form noValidate onSubmit={handleSubmit}>
+						{loaded === false && (
+							<div className="alert alert-danger" role="alert">
+								{t('Common:load-error')}
+							</div>
+						)}
+						{/* The form starts with defaults: saving those turns the display off */}
+						<Form noValidate onSubmit={handleSubmit} hidden={!loaded}>
 							<Section title={t('PeripheralMapping:header-text')}>
 								{PERIPHERAL_DEVICES.map((peripheral, i) => (
 									<Form.Group
@@ -376,11 +389,13 @@ export default function PeripheralMappingPage() {
 									</Form.Group>
 								))}
 							</Section>
-							<Button type="submit">{t('Common:button-save-label')}</Button>
+							<Button type="submit" disabled={!loaded}>
+								{t('Common:button-save-label')}
+							</Button>
 							{saveMessage ? (
 								<span className="alert">{saveMessage}</span>
 							) : null}
-							<FormContext />
+							<FormContext setLoaded={setLoaded} />
 						</Form>
 					</div>
 				)

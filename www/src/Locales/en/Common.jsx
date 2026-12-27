@@ -15,4 +15,6 @@ export default {
 	'board-unknown':
 		'The configurator could not find out which board this is. Check the cable.',
 	'try-again': 'Try again',
+	'load-error':
+		'These settings could not be read. Reload the page to try again.',
 };

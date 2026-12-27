@@ -2766,8 +2766,8 @@ export default function SettingsPage() {
 		setWarning({ ...warning, acceptText: e.target.value });
 	};
 
-	const saveSettings = async (values) => {
-		const success = await WebApi.setGamepadOptions(values);
+	const saveSettings = async (values, keysSaved = true) => {
+		const success = (await WebApi.setGamepadOptions(values)) && keysSaved;
 		setSaveMessage(
 			success
 				? t('Common:saved-success-message')
@@ -2790,13 +2790,15 @@ export default function SettingsPage() {
 		if (values.forcedSetupMode > 1) {
 			setWarning({ show: true, acceptText: '' });
 		} else {
+			let keysSaved = true;
 			if (isKeyboardMode || showsKeyboardInterface) {
 				const [baseMappings, ...profileMappings] = keyMappings;
-				await WebApi.setKeyMappings(baseMappings);
+				keysSaved = await WebApi.setKeyMappings(baseMappings);
 				if (profileMappings.length)
-					await WebApi.setProfileKeyMappings(profileMappings);
+					keysSaved =
+						(await WebApi.setProfileKeyMappings(profileMappings)) && keysSaved;
 			}
-			await saveSettings(data);
+			await saveSettings(data, keysSaved);
 		}
 	};
 
