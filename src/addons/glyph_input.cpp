@@ -1,9 +1,12 @@
 #include "addons/glyph_input.h"
 
 #include "drivermanager.h"
+#include "drivers/gamecube/GameCubeDriver.h"
 #include "eventmanager.h"
 #include "FlashPROM.h"
 #include "gamepad.h"
+#include "GPRestartEvent.h"
+#include "GPStorageSaveEvent.h"
 #include "glyph/matrix.h"
 #include "glyph/status.h"
 #include "glyph/stick_output.h"
@@ -109,6 +112,14 @@ void GlyphInput::preprocess() {
 
     if (!tournament)
         writeButtons(gamepad);
+}
+
+// A console that starts after the Glyph got its power
+void GlyphInput::postprocess(bool sent) {
+    if (GameCubeDriver::detectLate()) {
+        GameCubeDriver::useAfterRestart();
+        EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));
+    }
 }
 
 // The sticks wait until now because upstream centers one when its hotkey has

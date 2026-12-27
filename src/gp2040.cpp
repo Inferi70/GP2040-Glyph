@@ -381,11 +381,6 @@ void __not_in_flash_func(GP2040::run)() {
 		// Post-Process Add-ons with USB Report Processed Sent
 		addons.PostprocessAddons(processed);
 
-		if (GameCubeDriver::detectLate()) {
-			GameCubeDriver::useAfterRestart();
-			EventManager::getInstance().triggerEvent(new GPRestartEvent(System::BootMode::GAMEPAD));
-		}
-
 		// Check if we have a pending save
 		checkSaveRebootState();
 	}
