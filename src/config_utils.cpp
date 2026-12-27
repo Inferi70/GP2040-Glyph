@@ -1633,7 +1633,6 @@ void ConfigUtils::initUnsetPropertiesWithDefaults(Config& config)
     INIT_UNSET_PROPERTY(config.addonOptions.tg16Options, dataPin3, TG16_PAD_DATA_PIN3);
 
 #if GLYPH_MATRIX_INPUT_ENABLED
-    glyph::updateOldSettings(config.glyphOptions, config.gamepadOptions);
     glyph::initOptions(config.glyphOptions);
     config.has_glyphOptions = true;
 #endif

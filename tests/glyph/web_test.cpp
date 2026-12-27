@@ -133,17 +133,6 @@ static void testMissing()
     memcpy(&usb, options.profiles[0].usbSticks.bytes, sizeof(usb));
     CHECK(usb.modX.side == (71 * 65535 + 63) / 127 && usb.up == 65535 && usb.modY.side == (35 * 65535 + 63) / 127);
 
-    // An older backup has no D-pad buttons for Smash64. A newer one without them means it.
-    const auto dpadLeft = [&](const char* version) {
-        GlyphProfile smash64 = builtInProfile(5);
-        smash64.buttons.bytes[LF8] = 0;
-        const std::string buttons = Base64::Encode(reinterpret_cast<const char*>(smash64.buttons.bytes), sizeof(smash64.buttons.bytes));
-        CHECK(send(options, "{\"profiles\":[{\"game\":5,\"buttons\":\"" + buttons + "\"}]" + version + "}") == "{\"success\":true}");
-        return options.profiles[0].buttons.bytes[LF8];
-    };
-    CHECK(dpadLeft("") == static_cast<uint8_t>(Function::DpadLeft));
-    CHECK(dpadLeft(",\"settingsVersion\":1") == 0);
-
     // Whatever was taken over survives the check at the next start
     const GlyphOptions before = options;
     initOptions(options);

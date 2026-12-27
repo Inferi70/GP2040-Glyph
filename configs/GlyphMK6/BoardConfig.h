@@ -52,6 +52,12 @@
 #define TURBO_ENABLED 1
 #define DEFAULT_SOCD_MODE SOCD_MODE_BYPASS // each Profile cleans its own directions
 
+// A button held by accident while plugging in must not change the Input Mode. The menu and the web config do that.
+#define DEFAULT_INPUT_MODE_B1 -1
+#define DEFAULT_INPUT_MODE_B3 -1
+#define DEFAULT_INPUT_MODE_B4 -1
+#define DEFAULT_INPUT_MODE_R2 -1
+
 // Keyboard fallback. GlyphInput is responsible for gamepad input.
 #define KEY_DPAD_UP     HID_KEY_ARROW_UP
 #define KEY_DPAD_DOWN   HID_KEY_ARROW_DOWN

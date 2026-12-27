@@ -198,7 +198,7 @@ std::string optionsToJson(const GlyphOptions& options)
     json.reserve(100 + options.profiles_count * 800);
     json += "{\"activeProfile\":" + std::to_string(options.activeProfile) +
         ",\"buttonViewer\":" + (options.buttonViewer ? "true" : "false") +
-        ",\"settingsVersion\":" + std::to_string(SettingsVersion) + ",\"profiles\":[";
+        ",\"profiles\":[";
     for (pb_size_t i = 0; i < options.profiles_count; i++)
         json += (i > 0 ? "," : "") + profileToJson(options.profiles[i]);
     return json + "]}";
@@ -298,8 +298,6 @@ bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::stri
         return refuse("activeProfile");
     if (!read(root, "buttonViewer", next->buttonViewer))
         return refuse("buttonViewer");
-    if (!root.containsKey("settingsVersion")) // an older backup
-        addSmash64Dpad(*next);
 
     options = *next;
     reply = "{\"success\":true}";

@@ -382,43 +382,6 @@ static void testRoom()
     CHECK(Config_size - HETriggerOptions_size + 20 <= 32768);
 }
 
-static void testOldSettings()
-{
-    static GlyphOptions options = GlyphOptions_init_zero;
-    GamepadOptions gamepad = GamepadOptions_init_zero;
-    initOptions(options);
-    GlyphProfile& smash64 = options.profiles[Smash64Index];
-    GlyphProfile& mine = options.profiles[FgcIndex];
-    for (const Button button : {LF8, LF7, LF6})
-        setFunction(smash64, button, Function::None);
-    mine = smash64;
-    setFunction(mine, LF7, Function::L1);
-    static GlyphOptions before = options;
-    const auto setHolds = [&] {
-        gamepad.inputModeB1 = INPUT_MODE_SWITCH;
-        gamepad.inputModeB2 = INPUT_MODE_XINPUT;
-        gamepad.inputModeB3 = INPUT_MODE_PS3;
-        gamepad.inputModeB4 = INPUT_MODE_PS5; // chosen by the player
-        gamepad.inputModeR2 = INPUT_MODE_KEYBOARD;
-    };
-
-    setHolds();
-    updateOldSettings(options, gamepad);
-    CHECK(gamepad.inputModeB1 == -1 && gamepad.inputModeB3 == -1 && gamepad.inputModeR2 == -1);
-    CHECK(gamepad.inputModeB2 == INPUT_MODE_XINPUT && gamepad.inputModeB4 == INPUT_MODE_PS5);
-    CHECK(once(smash64, {LF8, LF7}).dpad == (GAMEPAD_MASK_LEFT | GAMEPAD_MASK_DOWN) && once(smash64, {LF6}).dpad == GAMEPAD_MASK_RIGHT);
-    CHECK(once(mine, {LF8, LF7}).dpad == GAMEPAD_MASK_LEFT && once(mine, {LF7}).buttons == GAMEPAD_MASK_L1);
-    for (uint8_t i = 0; i < Smash64Index; i++) // the others stay as they were
-        CHECK(memcmp(&options.profiles[i], &before.profiles[i], sizeof(GlyphProfile)) == 0);
-
-    // Only once: what the player chooses afterwards stays
-    setHolds();
-    setFunction(smash64, LF8, Function::None);
-    updateOldSettings(options, gamepad);
-    CHECK(gamepad.inputModeB1 == INPUT_MODE_SWITCH && gamepad.inputModeR2 == INPUT_MODE_KEYBOARD);
-    CHECK(once(smash64, {LF8}).dpad == 0);
-}
-
 static void testSettings()
 {
     static GlyphOptions options = GlyphOptions_init_zero;
@@ -670,7 +633,6 @@ int main()
     testUltimate();
     testUsbConversion();
     testRoom();
-    testOldSettings();
     testSettings();
     testReset();
     testMenuButtons();

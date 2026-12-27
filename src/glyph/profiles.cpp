@@ -636,34 +636,6 @@ void resetProfile(GlyphOptions& options, uint8_t index)
     profile = fresh;
 }
 
-void addSmash64Dpad(GlyphOptions& options)
-{
-    const GlyphProfile builtIn = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Smash64)));
-    for (pb_size_t i = 0; i < options.profiles_count; i++) {
-        GlyphProfile& profile = options.profiles[i];
-        for (const Button button : {LF8, LF7, LF6}) {
-            uint8_t& function = profile.buttons.bytes[button];
-            if (profile.game == static_cast<uint8_t>(Game::Smash64) && function == static_cast<uint8_t>(F::None))
-                function = builtIn.buttons.bytes[button];
-        }
-    }
-}
-
-void updateOldSettings(GlyphOptions& options, GamepadOptions& gamepad)
-{
-    if (options.settingsVersion >= SettingsVersion)
-        return;
-    options.has_settingsVersion = true;
-    options.settingsVersion = SettingsVersion;
-    addSmash64Dpad(options);
-    // Upstream's defaults: A, X, Y or R held while plugging in changes the Input Mode and saves it.
-    // The menu and the web config do that here, so holding one by accident should do nothing.
-    if (gamepad.inputModeB1 == INPUT_MODE_SWITCH) gamepad.inputModeB1 = -1;
-    if (gamepad.inputModeB3 == INPUT_MODE_PS3) gamepad.inputModeB3 = -1;
-    if (gamepad.inputModeB4 == INPUT_MODE_PS4) gamepad.inputModeB4 = -1;
-    if (gamepad.inputModeR2 == INPUT_MODE_KEYBOARD) gamepad.inputModeR2 = -1;
-}
-
 void initOptions(GlyphOptions& options)
 {
     if (options.profiles_count == 0) {

@@ -1101,7 +1101,6 @@ message GlyphOptions
     optional uint32 activeProfile = 1 [(nanopb).int_size = IS_8];
     repeated GlyphProfile profiles = 2 [(nanopb).max_count = 20];
     optional bool buttonViewer = 3; // on the playing screen
-    optional uint32 settingsVersion = 4 [(nanopb).int_size = IS_8]; // see glyph::updateOldSettings
 }
 
 message Config
