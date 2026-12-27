@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { Alert, Button } from 'react-bootstrap';
+import { useTranslation } from 'react-i18next';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 
 import { AppContextProvider } from './Contexts/AppContext';
@@ -23,7 +25,8 @@ import BootModeMappingPage from './Pages/BootModeMapping';
 import useGlyphStore from './Store/useGlyphStore';
 
 const App = () => {
-	const { isGlyph, detect } = useGlyphStore();
+	const { isGlyph, detectFailed, detect } = useGlyphStore();
+	const { t } = useTranslation('');
 
 	useEffect(() => {
 		detect();
@@ -34,6 +37,14 @@ const App = () => {
 			<Router>
 				<Navigation />
 				<div className="body-content container-lg">
+					{detectFailed && (
+						<Alert variant="danger">
+							{t('Common:board-unknown')}{' '}
+							<Button size="sm" onClick={detect}>
+								{t('Common:try-again')}
+							</Button>
+						</Alert>
+					)}
 					<Routes>
 						{isGlyph !== undefined && (
 							<Route
@@ -56,7 +67,9 @@ const App = () => {
 						<Route path="/led-config" element={<LedConfigPage />} />
 						<Route path="/display-config" element={<DisplayConfigPage />} />
 						<Route path="/add-ons" element={<AddonsConfigPage />} />
-						<Route path="/backup" element={<BackupPage />} />
+						{isGlyph !== undefined && (
+							<Route path="/backup" element={<BackupPage />} />
+						)}
 						<Route path="/playground" element={<PlaygroundPage />} />
 						<Route path="/macro" element={<InputMacroAddonPage />} />
 					</Routes>

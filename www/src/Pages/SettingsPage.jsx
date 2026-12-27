@@ -1098,7 +1098,7 @@ const FormContext = ({ setButtonLabels, setKeyMappings }) => {
 			});
 			setKeyMappings([
 				await WebApi.getKeyMappings(setLoading),
-				...(await WebApi.getProfileKeyMappings()),
+				...((await WebApi.getProfileKeyMappings()) ?? []),
 			]);
 		}
 		fetchData();

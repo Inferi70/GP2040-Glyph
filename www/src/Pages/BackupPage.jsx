@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useContext } from 'react';
 import { AppContext } from '../Contexts/AppContext';
-import { Button, Form, Col } from 'react-bootstrap';
+import { Alert, Button, Form, Col } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import merge from 'lodash/merge';
 import cloneDeep from 'lodash/cloneDeep';
@@ -80,8 +80,10 @@ const API_BINDING = {
 	// "example":	{get: WebApi.getNewAPI,			set: WebApi.setNewAPI},
 };
 
+// The Glyph has no Hall-effect triggers, and does not save their settings
+const { heTrigger, ...SHARED_API_BINDING } = API_BINDING;
 const GLYPH_API_BINDING = {
-	...API_BINDING,
+	...SHARED_API_BINDING,
 	glyph: { get: getGlyphOptions, set: setGlyphOptions },
 	// Only the switch. The pins are fixed, and the screen's are in there too
 	usbPort: {
@@ -102,6 +104,7 @@ export default function BackupPage() {
 	const inputFileSelect = useRef();
 
 	const [optionState, setOptionStateData] = useState({});
+	const [reading, setReading] = useState(true);
 	const [importOptions, setImportOptions] = useState({});
 	const [exportOptions, setExportOptions] = useState({});
 
@@ -112,15 +115,26 @@ export default function BackupPage() {
 
 	const { t } = useTranslation('');
 
-	useEffect(() => {
-		async function fetchData() {
-			let exportData = {};
-			for (const [key, func] of Object.entries(apiBinding)) {
+	const readOptions = async () => {
+		setReading(true);
+		let exportData = {};
+		for (const [key, func] of Object.entries(apiBinding)) {
+			try {
 				exportData[key] = await func.get(setLoading);
+			} catch (error) {
+				console.error(error);
 			}
-			setOptionStateData((prev) => ({ ...prev, ...exportData }));
 		}
-		fetchData();
+		setOptionStateData((prev) => ({ ...prev, ...exportData }));
+		setReading(false);
+	};
+	// A backup must not leave out what it was asked for
+	const missing = Object.keys(apiBinding).filter(
+		(key) => exportOptions[key] && optionState[key] === undefined,
+	);
+
+	useEffect(() => {
+		readOptions();
 
 		let defaults = {};
 		for (const [key] of Object.entries(apiBinding)) {
@@ -136,8 +150,9 @@ export default function BackupPage() {
 		if (!reply.success) {
 			setLoadMessage('');
 			setGlyphRefusal({ reply, options });
+		} else {
+			await loadGlyph(); // the Glyph page may still have the old ones
 		}
-		await loadGlyph(); // the Glyph page may still have the old ones
 		const glyph = await getGlyphOptions();
 		setOptionStateData((prev) => ({ ...prev, glyph }));
 	};
@@ -282,13 +297,29 @@ export default function BackupPage() {
 							))}
 						</div>
 					</Form.Group>
+					{!reading && missing.length > 0 && (
+						<Alert variant="danger">
+							{t('BackupPage:missing-text', {
+								names: missing
+									.map((key) => t(`BackupPage:api-${key}-text`))
+									.join(', '),
+							})}{' '}
+							<Button size="sm" onClick={readOptions}>
+								{t('Common:try-again')}
+							</Button>
+						</Alert>
+					)}
 					<div
 						style={{
 							display: 'flex',
 							flexDirection: 'row',
 						}}
 					>
-						<Button type="submit" onClick={handleSave}>
+						<Button
+							type="submit"
+							onClick={handleSave}
+							disabled={reading || missing.length > 0}
+						>
 							{t('Common:button-save-label')}
 						</Button>
 						<div

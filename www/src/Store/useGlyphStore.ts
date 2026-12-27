@@ -73,6 +73,7 @@ export const setGlyphOptions = async (options: unknown): Promise<GlyphReply> =>
 
 type State = {
 	isGlyph?: boolean; // not known yet if undefined
+	detectFailed: boolean;
 	builtIns: GlyphProfile[];
 	consoles: StickConsole[]; // on USB
 	controllers: Controller[];
@@ -93,6 +94,7 @@ type Actions = {
 };
 
 const useGlyphStore = create<State & Actions>()((set, get) => ({
+	detectFailed: false,
 	builtIns: [],
 	consoles: [],
 	controllers: [],
@@ -100,26 +102,33 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 	wider: {},
 
 	detect: async () => {
-		try {
-			const { data } = await Http.get(`${baseUrl}/api/getFirmwareVersion`);
-			set({ isGlyph: data.boardConfig === 'GlyphMK6' });
-		} catch {
-			set({ isGlyph: false });
+		set({ detectFailed: false });
+		for (let attempt = 0; attempt < 3; attempt++) {
+			try {
+				const { data } = await Http.get(`${baseUrl}/api/getFirmwareVersion`);
+				set({ isGlyph: data.boardConfig === 'GlyphMK6' });
+				return;
+			} catch {
+				await new Promise((resolve) => setTimeout(resolve, 1000));
+			}
 		}
+		// No guess: a Glyph taken for another board would get a backup without its Profiles
+		set({ detectFailed: true });
 	},
 
 	load: async () => {
+		const before = get().draft;
 		const options = await getGlyphOptions();
 		const builtIns = await Http.get(`${baseUrl}/api/getGlyphBuiltIns`);
 		const consoles = await Http.get(`${baseUrl}/api/getGlyphConsoles`);
 		const saved = { ...options, profiles: readProfiles(options.profiles) };
-		set({
+		set(({ draft }) => ({
 			builtIns: readProfiles(builtIns.data.profiles),
 			...consoles.data,
 			wider: Object.fromEntries(consoles.data.wider),
 			saved,
-			draft: saved,
-		});
+			draft: draft === before ? saved : draft, // unless it was edited meanwhile
+		}));
 	},
 
 	change: (edit) => {

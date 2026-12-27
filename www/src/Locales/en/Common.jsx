@@ -12,4 +12,7 @@ export default {
 	'lock-macro': 'Lock Macro',
 	'lock-buttons': 'Lock Buttons',
 	'loading-text': 'Loading...',
+	'board-unknown':
+		'The configurator could not find out which board this is. Check the cable.',
+	'try-again': 'Try again',
 };

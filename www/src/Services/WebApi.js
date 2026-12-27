@@ -457,7 +457,6 @@ async function getProfileKeyMappings() {
 		return (data?.profiles ?? []).map(toButtonMappings);
 	} catch (error) {
 		console.error(error);
-		return [];
 	}
 }
 

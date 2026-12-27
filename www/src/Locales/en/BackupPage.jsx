@@ -2,6 +2,8 @@ export default {
 	'pin-version-warning-text':
 		'Importing pin mappings from files prior to v0.7.6 has no effect.',
 	'saved-success-message': 'Saved as: {{name}}',
+	'missing-text':
+		'These settings could not be read: {{names}}. Try again, or untick them to make a backup without them.',
 	'save-header-text': 'Backup To File',
 	'save-export-option-label': 'Export {{api}} Options',
 	'load-header-text': 'Restore From File',

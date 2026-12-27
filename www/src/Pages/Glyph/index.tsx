@@ -255,7 +255,10 @@ export default function GlyphPage() {
 						/>
 					)}
 					<div className="d-flex align-items-center gap-2 flex-wrap">
-						<Button onClick={handleSave}>{t('save-label')}</Button>
+						{/* Saving now would drop the change that the question is about */}
+						<Button onClick={handleSave} disabled={offer !== undefined}>
+							{t('save-label')}
+						</Button>
 						<Button
 							variant="secondary"
 							onClick={() => {
