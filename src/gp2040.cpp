@@ -671,8 +671,9 @@ void GP2040::checkSaveRebootState() {
 }
 
 void GP2040::handleStorageSave(GPEvent* e) {
-	saveRequested = true;
 	forceSave = ((GPStorageSaveEvent*)e)->forceSave;
+	__compiler_memory_barrier(); // the other core may look right after the next line
+	saveRequested = true;
 	// A save that asks for no restart leaves a pending reboot and its mode alone
 	if (((GPStorageSaveEvent*)e)->restartAfterSave) {
 		rebootRequested = true;
