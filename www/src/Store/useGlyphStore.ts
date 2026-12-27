@@ -141,7 +141,7 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 	undo: () => set(({ saved }) => ({ draft: saved })),
 
 	save: async () => {
-		const { draft, builtIns } = get();
+		const { draft } = get();
 		if (!draft) return { success: false };
 		const reply = await setGlyphOptions({
 			...draft,
@@ -149,7 +149,6 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 				...profile,
 				...convert(profile, toBase64),
 				usbSticks: toBase64(fromWords(profile.usbSticks)),
-				keepsOwnValues: profile.tournament && hasOwnValues(profile, builtIns),
 			})),
 		});
 		if (reply.success) set({ saved: draft });

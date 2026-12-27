@@ -33,7 +33,6 @@ export default {
 		name: 'The name needs 1 to 16 plain letters, digits or signs.',
 		game: 'This firmware does not know the game.',
 		tournament: 'The Tournament setting is wrong.',
-		keepsOwnValues: 'The Tournament setting is wrong.',
 		analogTriggers: 'The setting for how far L and R are pressed is wrong.',
 		wavedash: 'The Wavedash setting is wrong.',
 		rivals2Sticks: 'The Stick Set setting is wrong.',
@@ -48,12 +47,6 @@ export default {
 		buttonColors: 'The colors of the buttons are wrong.',
 		ruleGame: 'Only Melee has Tournament rules.',
 		ruleButtons: 'Two buttons do the same, which breaks a Tournament rule.',
-		ruleSocd:
-			'Opposite directions differ from the firmware Genesis allows, which breaks a Tournament rule.',
-		ruleSticks:
-			'Stick values differ from the firmware Genesis allows, which breaks a Tournament rule.',
-		ruleShields:
-			'Shields differ from the firmware Genesis allows, which breaks a Tournament rule.',
 	},
 
 	'offer-title': 'This breaks a Tournament rule.',

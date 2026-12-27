@@ -717,24 +717,6 @@ const char* invalidField(const GlyphProfile& profile)
     return paletteColor(profile, 0) != 0 ? "palette" : nullptr;
 }
 
-const char* changedFromRuleset(const GlyphProfile& profile)
-{
-    const GlyphProfile genesis = builtInProfile(firstBuiltIn(static_cast<uint8_t>(Game::Melee)));
-    if (memcmp(profile.socd.bytes, genesis.socd.bytes, sizeof(genesis.socd.bytes)) != 0)
-        return "ruleSocd";
-    bool shields = false;
-    for (uint8_t place = 0; place < sizeof(StickValues); place++) {
-        for (const StickList list : {StickList::GameCube, StickList::Usb}) {
-            if (stickValue(profile, list, place) == stickValue(genesis, list, place))
-                continue;
-            if (!isShield(place))
-                return "ruleSticks";
-            shields = true;
-        }
-    }
-    return shields ? "ruleShields" : nullptr;
-}
-
 bool buttonsFollowRuleset(const GlyphProfile& profile)
 {
     uint64_t used = 0;

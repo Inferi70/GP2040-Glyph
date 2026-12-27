@@ -17,7 +17,7 @@ namespace glyph
 namespace
 {
 
-constexpr size_t kProfileFields = 15;
+constexpr size_t kProfileFields = 14;
 
 template <typename Field>
 std::string encode(const Field& field)
@@ -31,7 +31,6 @@ std::string profileToJson(const GlyphProfile& profile)
     doc["name"] = profile.name;
     doc["game"] = profile.game;
     doc["tournament"] = profile.tournament;
-    doc["keepsOwnValues"] = profile.tournament && changedFromRuleset(profile) != nullptr;
     doc["lastInputMode"] = static_cast<uint8_t>(profile.lastInputMode);
     doc["lastInputType"] = profile.lastInputType;
     doc["analogTriggers"] = profile.analogTriggers;
@@ -106,10 +105,8 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
     profile = builtInProfile(firstBuiltIn(game));
 
     uint8_t mode = profile.lastInputMode;
-    bool keepsOwnValues = false;
     if (!readName(json, profile)) return "name";
     if (!read(json, "tournament", profile.tournament)) return "tournament";
-    if (!read(json, "keepsOwnValues", keepsOwnValues)) return "keepsOwnValues";
     if (!read(json, "analogTriggers", profile.analogTriggers)) return "analogTriggers";
     if (!read(json, "wavedash", static_cast<uint32_t>(Wavedash::Count), profile.wavedash)) return "wavedash";
     if (!read(json, "rivals2Sticks", static_cast<uint32_t>(Rivals2Sticks::Count), profile.rivals2Sticks)) return "rivals2Sticks";
@@ -133,9 +130,7 @@ const char* readProfile(JsonObjectConst json, GlyphProfile& profile)
         return nullptr;
     if (!hasRuleset(profile))
         return "ruleGame";
-    if (!buttonsFollowRuleset(profile))
-        return "ruleButtons";
-    return keepsOwnValues ? nullptr : changedFromRuleset(profile);
+    return buttonsFollowRuleset(profile) ? nullptr : "ruleButtons"; // the Ruleset uses none of the player's own values
 }
 
 } // namespace

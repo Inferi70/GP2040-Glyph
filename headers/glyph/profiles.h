@@ -251,10 +251,6 @@ inline bool hasRuleset(const GlyphProfile& profile) { return profile.game == sta
 // The Ruleset allows one button for each output. Everything else it enforces itself.
 bool buttonsFollowRuleset(const GlyphProfile& profile);
 
-// What the player changed of the values that the Ruleset replaces: ruleSocd, ruleSticks, ruleShields or
-// nullptr. With Tournament on they are not used, but kept for when it is turned off.
-const char* changedFromRuleset(const GlyphProfile& profile);
-
 // Back to how it came, except its name and what it was last plugged into
 void resetProfile(GlyphOptions& options, uint8_t index);
 

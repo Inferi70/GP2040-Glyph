@@ -26,7 +26,7 @@ std::string consolesToJson();
 
 // Takes over all settings, or none if anything is wrong with them. The reply
 // names the first wrong field and its Profile, or the Tournament rule it
-// breaks: ruleGame, ruleButtons, ruleSocd, ruleSticks or ruleShields.
+// breaks: ruleGame or ruleButtons.
 // Changes the text it reads.
 bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::string& reply);
 

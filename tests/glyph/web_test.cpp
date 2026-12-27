@@ -187,7 +187,6 @@ static void testWrongValues()
     CHECK(wrong("\"name\":\"1234567890123456\"") == "" && wrong("\"name\":\"12345678901234567\"") == "name");
     CHECK(wrong("\"name\":\"\xC3\xA9\"") == "name" && wrong("\"name\":\"a\\nb\"") == "name");
     CHECK(wrong("\"tournament\":1") == "tournament" && wrong("\"analogTriggers\":\"true\"") == "analogTriggers");
-    CHECK(wrong("\"keepsOwnValues\":0") == "keepsOwnValues");
     CHECK(wrong("\"wavedash\":1") == "" && wrong("\"wavedash\":2") == "wavedash" && wrong("\"wavedash\":0.5") == "wavedash");
     const std::string rivals2 = "\"game\":4,\"rivals2Sticks\":";
     CHECK(wrong(rivals2 + "1") == "" && wrong(rivals2 + "2") == "rivals2Sticks" && wrong(rivals2 + "-1") == "rivals2Sticks");
@@ -222,22 +221,22 @@ static void testWrongValues()
 static void testTournament()
 {
     const GlyphProfile melee = builtInProfile(0);
-    const std::string off = ",\"tournament\":false", kept = ",\"keepsOwnValues\":true";
-    CHECK(wrong("\"game\":1,\"tournament\":true") == "ruleGame" && wrong("\"game\":1,\"tournament\":true" + kept) == "ruleGame");
+    const std::string off = ",\"tournament\":false";
+    CHECK(wrong("\"game\":1,\"tournament\":true") == "ruleGame");
 
     // RT1 is A already; macros and turbo may share, as they do nothing
     const auto shared = bytes("buttons", melee.buttons, {{LT3, static_cast<int>(Function::B1)}});
-    CHECK(wrong(shared) == "ruleButtons" && wrong(shared + kept) == "ruleButtons" && wrong(shared + off) == "");
+    CHECK(wrong(shared) == "ruleButtons" && wrong(shared + off) == "");
     CHECK(wrong(bytes("buttons", melee.buttons, {{LT3, static_cast<int>(Function::Turbo)}})) == "");
 
+    // Tournament uses none of these, so they may differ. They are kept for when it is turned off.
     const auto socd = bytes("socd", melee.socd, {{LeftStickHorizontal, SOCD_AXIS_MODE_LAST_WIN}});
     const auto sticks = bytes("sticks", melee.sticks, {{offsetof(StickValues, modX), 60}});
     const auto shields = bytes("sticks", melee.sticks, {{offsetof(StickValues, midShield), 95}});
-    CHECK(wrong(socd) == "ruleSocd" && wrong(sticks) == "ruleSticks" && wrong(shields) == "ruleShields");
     const auto usb = bytes("usbSticks", melee.usbSticks, {{0, 0}});
-    CHECK(wrong(usb) == "ruleSticks");
     for (const auto& values : {socd, sticks, shields, usb})
-        CHECK(wrong(values + off) == "" && wrong(values + kept) == "");
+        CHECK(wrong(values) == "" && wrong(values + off) == "");
+    CHECK(wrong(sticks + ",\"keepsOwnValues\":true") == ""); // an older backup says so
     CHECK(wrong("\"wavedash\":1") == "");
 
     // The menu can turn Tournament on over a player's own values, so a backup of that must come back
