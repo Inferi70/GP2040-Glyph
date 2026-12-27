@@ -54,13 +54,16 @@ static void encode(uint32_t (&words)[N], const uint8_t (&bytes)[N]) {
         words[i] = uint32_t{bytes[i]} << 24 | uint32_t{i == N - 1} << 23; // the last one adds a stop bit
 }
 
+// Core 1 sets up the LEDs in the same register, so only our bit may be written. pio_sm_set_enabled() writes them all.
+static constexpr uint32_t kEnabled = 1u << (PIO_CTRL_SM_ENABLE_LSB + kStateMachine);
+
 // The state machine starts over at the read or write half of the program
 static __force_inline void restart(uint entry) {
-    pio_sm_set_enabled(JOYBUS_PIO, kStateMachine, false);
+    hw_clear_bits(&JOYBUS_PIO->ctrl, kEnabled);
     pio_sm_clear_fifos(JOYBUS_PIO, kStateMachine);
     pio_sm_restart(JOYBUS_PIO, kStateMachine);
     pio_sm_exec(JOYBUS_PIO, kStateMachine, pio_encode_jmp(programOffset + entry));
-    pio_sm_set_enabled(JOYBUS_PIO, kStateMachine, true);
+    hw_set_bits(&JOYBUS_PIO->ctrl, kEnabled);
 }
 
 // Everything in here must be in RAM or inlined
@@ -138,14 +141,15 @@ static void stop() {
     irq_remove_handler(PIO1_IRQ_0, onByte);
     dma_channel_abort(kDmaChannel);
     dma_channel_unclaim(kDmaChannel);
-    pio_sm_set_enabled(JOYBUS_PIO, kStateMachine, false);
+    hw_clear_bits(&JOYBUS_PIO->ctrl, kEnabled);
     pio_sm_set_consecutive_pindirs(JOYBUS_PIO, kStateMachine, kPin, 1, false);
     pio_remove_program_and_unclaim_sm(&joybus_program, JOYBUS_PIO, kStateMachine, programOffset);
     gpio_deinit(kPin);
     running = false;
 }
 
-// After noise or an unknown command, waits for a pause and starts over
+// After noise or an unknown command, waits for a pause and starts over. Also if core 1 has turned the
+// state machine off: it does write the whole register, so it can put back what it read during restart().
 static void recover() {
     const uint32_t interrupts = save_and_disable_interrupts();
     // The pin remembers that it fell. Without this, a command that has begun but
@@ -154,7 +158,10 @@ static void recover() {
         io_bank0_hw->intr[(kPin & 31) / 8] = GPIO_IRQ_EDGE_FALL << (kPin % 8 * 4);
         lastFallUs = time_us_32();
     }
-    if (reader.waiting() && time_us_32() - lastByteUs > kQuietUs && time_us_32() - lastFallUs > kQuietUs) {
+    const bool off = !(JOYBUS_PIO->ctrl & kEnabled);
+    if ((reader.waiting() || off) && time_us_32() - lastByteUs > kQuietUs && time_us_32() - lastFallUs > kQuietUs) {
+        if (off)
+            dma_channel_abort(kDmaChannel); // or the rest of a reply would go into the next one
         reader = CommandReader();
         restart(joybus_offset_read);
     }
