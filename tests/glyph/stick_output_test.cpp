@@ -1,9 +1,15 @@
+#include "drivers/switchpro/SwitchProDescriptors.h"
 #include "glyph/stick_output.h"
 
+#include <fstream>
 #include <initializer_list>
+#include <iterator>
+#include <regex>
 #include <set>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
+#include <string.h>
 
 using namespace glyph;
 
@@ -91,8 +97,57 @@ static const Case kCases[] = {
     {"Joy-Con 2 right x", INPUT_MODE_SWITCH2_PRO, kRight2, LX, switch2TurnedY, 1996, 1996 - 1170, 1996 + 1237, 1996},
 };
 
+// Upstream's calibration of the Switch Pro Controller is a private member of its driver, so stickRange() has the
+// numbers too. This reads them from the driver's file, and fails if upstream changes them or the way they are written.
+template <typename Config>
+static bool readSwitchPro(const std::string& source, const std::string& name, Config& config)
+{
+    std::smatch array;
+    if (!std::regex_search(source, array, std::regex("uint8_t " + name + "\\[\\w+\\] = \\{([^}]*)\\}")))
+        return false;
+    const std::string list = std::regex_replace(array[1].str(), std::regex("//[^\n]*|\\s"), "") + ",";
+    uint8_t* bytes = reinterpret_cast<uint8_t*>(&config);
+    size_t size = 0;
+    for (size_t at = 0, end; at < list.size() && size < sizeof(config); at = end + 1, size++) {
+        end = list.find(',', at);
+        bytes[size] = strtoul(list.c_str() + at, nullptr, 16); // the device type is no number, and not needed here
+    }
+    return size > offsetof(Config, motionCalibration);
+}
+
+template <typename Calibration>
+static void testSwitchProStick(Calibration calibration, StickAxis x, StickAxis y)
+{
+    const Controller& pro = *findController(INPUT_MODE_SWITCH_PRO, SWITCH_PRO_CONTROLLER_TYPE_PRO);
+    uint16_t low[2], center[2], high[2];
+    calibration.getRealMin(low[0], low[1]);
+    calibration.getCenter(center[0], center[1]);
+    calibration.getRealMax(high[0], high[1]);
+    const StickRange across = stickRange(pro, x), upright = stickRange(pro, y);
+    CHECK(across.center == center[0] && across.center - across.back == low[0] && across.center + across.forward == high[0]);
+    // The controller counts up, and a StickRange down. Its center is the same from both ends.
+    CHECK(upright.center == center[1] && upright.center + upright.back == high[1] && upright.center - upright.forward == low[1]);
+}
+
+static void testSwitchProCalibration()
+{
+    std::ifstream file(SWITCH_PRO_DRIVER);
+    const std::string source{std::istreambuf_iterator<char>(file), {}};
+    static SwitchFactoryConfig factory;
+    static SwitchUserCalibration user;
+    CHECK(readSwitchPro(source, "factoryConfigData", factory) && readSwitchPro(source, "userCalibrationData", user));
+    testSwitchProStick(factory.leftStickCalibration, StickAxis::LeftX, StickAxis::LeftY);
+    testSwitchProStick(factory.rightStickCalibration, StickAxis::RightX, StickAxis::RightY);
+    // The console prefers these
+    CHECK(user.leftCalibrationMagic[0] == 0xB2 && user.leftCalibrationMagic[1] == 0xA1);
+    CHECK(user.rightCalibrationMagic[0] == 0xB2 && user.rightCalibrationMagic[1] == 0xA1);
+    testSwitchProStick(user.leftCalibration, StickAxis::LeftX, StickAxis::LeftY);
+    testSwitchProStick(user.rightCalibration, StickAxis::RightX, StickAxis::RightY);
+}
+
 int main()
 {
+    testSwitchProCalibration();
     for (const Case& c : kCases) {
         const auto sent = [&](int32_t tilt) { return c.driver(stickOutput(*findController(c.mode, c.type), c.axis, tilt)); };
         // Down is positive in some of the turned ones

@@ -55,7 +55,7 @@ StickRange stickRange(const Controller& controller, StickAxis axis)
     const bool vertical = axis == StickAxis::LeftY || axis == StickAxis::RightY;
     switch (controller.sticks) {
         case Sticks::SwitchPro: {
-            // factoryConfigData in SwitchProDriver.h. The driver turns the stick of a single Joy-Con with
+            // factoryConfigData in SwitchProDriver.h, which stick_output_test compares. The driver turns the stick of a single Joy-Con with
             // 65535 - y on the left one and 65535 - x on the right one, which moves the center by a step.
             const bool turned = controller.type == (vertical ? SWITCH_PRO_CONTROLLER_TYPE_JOYCON_LEFT : SWITCH_PRO_CONTROLLER_TYPE_JOYCON_RIGHT);
             return {12, static_cast<uint16_t>(turned ? 2047 : 2048), 1700, 1700};

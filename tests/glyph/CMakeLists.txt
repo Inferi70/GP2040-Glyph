@@ -54,6 +54,8 @@ add_test(NAME profiles COMMAND profiles_test)
 
 add_executable(stick_output_test stick_output_test.cpp)
 target_link_libraries(stick_output_test glyph)
+target_compile_definitions(stick_output_test PRIVATE SWITCH_PRO_DRIVER="${REPO}/headers/drivers/switchpro/SwitchProDriver.h")
+target_compile_options(stick_output_test PRIVATE -Wno-non-c-typedef-for-linkage) # in that driver's own header
 add_test(NAME stick_output COMMAND stick_output_test)
 
 add_executable(web_test web_test.cpp)
