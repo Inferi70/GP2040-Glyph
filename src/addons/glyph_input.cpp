@@ -85,7 +85,8 @@ void GlyphInput::preprocess() {
     else
         output = resolver.resolve(profile, pressed, usb ? glyph::StickList::Usb : glyph::StickList::GameCube);
     buttons = glyph::buttonsFor(*controller, output.buttons);
-    gamepad->hasAnalogTriggers = profile.analogTriggers && (controller->flags & glyph::AnalogTriggers);
+    // Tournament does not use the Profile's own values, and this is one
+    gamepad->hasAnalogTriggers = (tournament || profile.analogTriggers) && (controller->flags & glyph::AnalogTriggers);
 
     // Replacing the readings also hides noise on the unconnected pins
     gamepad->debouncedGpio &= ~allTriggerPins;

@@ -502,7 +502,7 @@ export default {
 	'shields-help': 'A full L or R press always sends 140.',
 	'analog-label': 'Send how far L and R are pressed',
 	'analog-help':
-		'Off: L and R are only on or off, and the shields above do nothing.',
+		'Off: L and R are only on or off, and the shields above do nothing. Tournament always works as if this is on.',
 
 	'socd-intro': 'What happens when you hold two opposite directions (SOCD).',
 	axes: [
