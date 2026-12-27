@@ -468,7 +468,7 @@ const Values = ({
 	head?: string[];
 	rows: [string, ...ReactNode[]][];
 }) => (
-	<Table size="sm" className="glyph-values">
+	<Table size="sm">
 		{head && (
 			<thead>
 				<tr>

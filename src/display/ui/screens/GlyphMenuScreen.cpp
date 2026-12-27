@@ -1,6 +1,5 @@
 #include "GlyphMenuScreen.h"
 
-#include "GPGFX_UI_screens.h"
 #include "GlyphPlayScreen.h"
 #include "animationstation.h"
 #include "drivermanager.h"
@@ -17,7 +16,6 @@
 
 #include <algorithm>
 #include <math.h>
-#include <stddef.h>
 
 using namespace glyph;
 
@@ -73,10 +71,6 @@ enum Number : uint8_t {
     ModXSide, ModXDiagonalX, ModXDiagonalY, ModYSide, ModYDiagonalX, ModYDiagonalY, LightShieldValue, MidShieldValue,
     StickNumbers, // the ones above are in StickValues
     Brightness = StickNumbers, TurboSpeed,
-};
-static constexpr const char* kNumberTitles[] = {
-    "ModX Side", "ModX Diagonal X", "ModX Diagonal Y", "ModY Side", "ModY Diagonal X", "ModY Diagonal Y",
-    "Light Shield", "Mid Shield", "Brightness", "Turbo Speed",
 };
 static constexpr struct { const char* label; uint8_t place; Function button; } kStickNumbers[StickNumbers] = {
     {"ModX Side", GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_SIDE}, Function::ModX},
@@ -1106,7 +1100,7 @@ void GlyphMenuScreen::drawColors() {
 
 void GlyphMenuScreen::drawTitle() {
     const Frame& frame = top();
-    std::string title = frame.page == Page::Number ? kNumberTitles[frame.subject] : frame.title;
+    std::string title = frame.title;
     if (frame.page == Page::EditProfile)
         title = "Edit " + std::string(profile().name);
     else if (frame.page == Page::StickValues)

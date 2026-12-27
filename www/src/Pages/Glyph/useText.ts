@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 const useText = () => {
 	const { t } = useTranslation('Glyph');
 	return (key: string, values: object = {}) =>
-		t(`Glyph:${key}`, { ...values, interpolation: { escapeValue: false } });
+		t(key, { ...values, interpolation: { escapeValue: false } });
 };
 
 export default useText;

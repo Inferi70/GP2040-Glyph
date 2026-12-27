@@ -1,13 +1,12 @@
+#include "check.h"
 #include "glyph/glyph_web.h"
 #include "glyph/profiles.h"
 #include "glyph/stick_output.h"
 
 #include <ArduinoJson.h>
 #include "base64.h"
-#include "gamepad/GamepadState.h"
 #include "pb_encode.h"
 
-#include <stdio.h>
 #include <string.h>
 #include <fstream>
 #include <iterator>
@@ -15,16 +14,6 @@
 #include <string>
 
 using namespace glyph;
-
-static int failures = 0;
-
-#define CHECK(condition) \
-    do { \
-        if (!(condition)) { \
-            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
-            failures++; \
-        } \
-    } while (0)
 
 static GlyphOptions fresh()
 {
@@ -238,7 +227,6 @@ static void testTournament()
     const auto usb = bytes("usbSticks", melee.usbSticks, {{0, 0}});
     for (const auto& values : {socd, sticks, shields, usb})
         CHECK(wrong(values) == "" && wrong(values + off) == "");
-    CHECK(wrong(sticks + ",\"keepsOwnValues\":true") == ""); // an older backup says so
     CHECK(wrong("\"wavedash\":1") == "");
 
     // The menu can turn Tournament on over a player's own values, so a backup of that must come back

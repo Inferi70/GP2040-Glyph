@@ -360,7 +360,7 @@ constexpr BuiltIn kBuiltIns[] = {
     builtIn("Ultimate",  Game::Ultimate, kUltimate, kUltimateSticks, false, kPlatformLit),
     builtIn("Rivals",    Game::Rivals,   kRivals,   kRivalsSticks,   false, kPlatformLit),
     builtIn("Rivals 2",  Game::Rivals2,  kRivals,   kRivals2Sticks,  false, kPlatformLit),
-    builtIn("Smash64",   Game::Smash64,  kSmash64,  kFullSticks,     false, mask({MB1})),
+    builtIn("Smash 64",  Game::Smash64,  kSmash64,  kFullSticks,     false, mask({MB1})),
     builtIn("Split FGC", Game::Fgc,      kSplitFgc, kFullSticks,     false, kSplitFgcLit),
     builtIn("FGC",       Game::Fgc,      kFgc,      kFullSticks,     false, kFgcLit),
 };
@@ -448,6 +448,14 @@ void copyBytes(Field& field, const void* source)
     field.size = sizeof(field.bytes);
 }
 
+template <typename Value>
+void repairValue(bool& hasField, Value& value, Value fallback, bool fits = true)
+{
+    if (!hasField || !fits)
+        value = fallback;
+    hasField = true;
+}
+
 // What a loaded byte field does not have comes from the fallback
 template <typename Field>
 void repairBytes(bool& hasField, Field& field, const Field& fallback, size_t valueSize = 1)
@@ -467,33 +475,18 @@ constexpr uint8_t kNeededSticks[] = {GLYPH_STICK_UP, GLYPH_STICK_DOWN, GLYPH_STI
 
 void repairProfile(GlyphProfile& profile)
 {
-    if (!profile.has_game || profile.game >= static_cast<uint8_t>(Game::Count))
-        profile.game = static_cast<uint8_t>(Game::Melee);
-    profile.has_game = true;
-
+    repairValue(profile.has_game, profile.game, static_cast<uint8_t>(Game::Melee), profile.game < static_cast<uint8_t>(Game::Count));
     const GlyphProfile fallback = builtInProfile(firstBuiltIn(profile.game));
 
     if (!profile.has_name || !nameFits(profile.name))
         memcpy(profile.name, fallback.name, sizeof(profile.name));
     profile.has_name = true;
-    if (!profile.has_tournament)
-        profile.tournament = fallback.tournament;
-    profile.has_tournament = true;
-    if (!profile.has_lastInputMode)
-        profile.lastInputMode = fallback.lastInputMode;
-    profile.has_lastInputMode = true;
-    if (!profile.has_lastInputType)
-        profile.lastInputType = fallback.lastInputType;
-    profile.has_lastInputType = true;
-    if (!profile.has_analogTriggers)
-        profile.analogTriggers = fallback.analogTriggers;
-    profile.has_analogTriggers = true;
-    if (!profile.has_wavedash || profile.wavedash >= static_cast<uint8_t>(Wavedash::Count))
-        profile.wavedash = fallback.wavedash;
-    profile.has_wavedash = true;
-    if (!profile.has_rivals2Sticks || profile.rivals2Sticks >= static_cast<uint8_t>(Rivals2Sticks::Count))
-        profile.rivals2Sticks = fallback.rivals2Sticks;
-    profile.has_rivals2Sticks = true;
+    repairValue(profile.has_tournament, profile.tournament, fallback.tournament);
+    repairValue(profile.has_lastInputMode, profile.lastInputMode, fallback.lastInputMode);
+    repairValue(profile.has_lastInputType, profile.lastInputType, fallback.lastInputType);
+    repairValue(profile.has_analogTriggers, profile.analogTriggers, fallback.analogTriggers);
+    repairValue(profile.has_wavedash, profile.wavedash, fallback.wavedash, profile.wavedash < static_cast<uint8_t>(Wavedash::Count));
+    repairValue(profile.has_rivals2Sticks, profile.rivals2Sticks, fallback.rivals2Sticks, profile.rivals2Sticks < static_cast<uint8_t>(Rivals2Sticks::Count));
 
     repairBytes(profile.has_buttons, profile.buttons, fallback.buttons);
     repairBytes(profile.has_socd, profile.socd, fallback.socd);
@@ -772,12 +765,8 @@ void initOptions(GlyphOptions& options)
     for (pb_size_t i = 0; i < options.profiles_count; i++)
         repairProfile(options.profiles[i]);
 
-    if (!options.has_activeProfile || options.activeProfile >= options.profiles_count)
-        options.activeProfile = 0;
-    options.has_activeProfile = true;
-    if (!options.has_buttonViewer)
-        options.buttonViewer = true;
-    options.has_buttonViewer = true;
+    repairValue(options.has_activeProfile, options.activeProfile, uint8_t{0}, options.activeProfile < options.profiles_count);
+    repairValue(options.has_buttonViewer, options.buttonViewer, true);
 }
 
 // Returns 1, -1 or 0 for one axis. Upstream's cleaner cannot be used here: it

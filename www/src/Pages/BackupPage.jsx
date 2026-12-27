@@ -4,6 +4,7 @@ import { Alert, Button, Form, Col } from 'react-bootstrap';
 import { useTranslation } from 'react-i18next';
 import merge from 'lodash/merge';
 import cloneDeep from 'lodash/cloneDeep';
+import omit from 'lodash/omit';
 
 import Section from '../Components/Section';
 import WebApi from '../Services/WebApi';
@@ -81,9 +82,8 @@ const API_BINDING = {
 };
 
 // The Glyph has no Hall-effect triggers, and does not save their settings
-const { heTrigger, ...SHARED_API_BINDING } = API_BINDING;
 const GLYPH_API_BINDING = {
-	...SHARED_API_BINDING,
+	...omit(API_BINDING, 'heTrigger'),
 	glyph: { get: getGlyphOptions, set: setGlyphOptions },
 	// Not its pins. They are fixed, and the screen's are in there too
 	usbPort: {

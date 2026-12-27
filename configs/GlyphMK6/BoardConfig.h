@@ -60,7 +60,7 @@
 #define DEFAULT_INPUT_MODE_B4 -1
 #define DEFAULT_INPUT_MODE_R2 -1
 
-// Keyboard fallback. GlyphInput is responsible for gamepad input.
+// The keys of the Keyboard Input Mode
 #define KEY_DPAD_UP     HID_KEY_ARROW_UP
 #define KEY_DPAD_DOWN   HID_KEY_ARROW_DOWN
 #define KEY_DPAD_RIGHT  HID_KEY_ARROW_RIGHT
@@ -84,7 +84,6 @@
 #define BOARD_LEDS_PIN 11
 #define LED_BRIGHTNESS_MAXIMUM 128
 #define LED_FORMAT LED_FORMAT_GRB
-#define LEDS_PER_PIXEL 1
 // Two LEDs under each button and four under LT1 and RT1, in the order of the
 // official firmware's neopixel_definitions.hpp. The places are its
 // button_positions.hpp divided by 4. The buttons are not on pins of their own.
@@ -136,15 +135,10 @@
 #define LEDS_PROFILE0_CASE_ANIMATION_INDEX AnimationNonPressedEffects::AnimationNonPressedEffects_EFFECT_STATIC_COLOR
 
 #define HAS_I2C_DISPLAY 1
-#undef I2C1_ENABLED
-#undef I2C1_PIN_SDA
-#undef I2C1_PIN_SCL
 #define I2C1_ENABLED 1
 #define I2C1_PIN_SDA 2
 #define I2C1_PIN_SCL 3
 #define DISPLAY_I2C_BLOCK i2c1
-#define DISPLAY_I2C_ADDR 0x3C
-#define DISPLAY_SIZE GPGFX_DisplaySize::SIZE_128x64
 #define BUTTON_LAYOUT BUTTON_LAYOUT_BOARD_DEFINED_A
 #define BUTTON_LAYOUT_RIGHT BUTTON_LAYOUT_BOARD_DEFINED_B
 
@@ -152,7 +146,6 @@
 #define USB_PERIPHERAL_PIN_DPLUS 4
 #define USB_PERIPHERAL_PIN_ORDER 0
 #define CONSOLE_JOYBUS_DATA_PIN 8
-#define GAMEPAD_USB_HOST_ENABLED 0
 // Does nothing until the USB port is on. Choosing the console turns it on.
 #define DEFAULT_PS4AUTHENTICATION_TYPE INPUT_MODE_AUTH_TYPE_USB
 #define DEFAULT_PS5AUTHENTICATION_TYPE INPUT_MODE_AUTH_TYPE_USB

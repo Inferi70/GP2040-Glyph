@@ -24,6 +24,5 @@ _Avoid_: Tournament mode, legal mode
 One of a Profile's two sets of stick values. The GameCube list has the distances that a GameCube gets, 0 to 127. The USB list has percentages of full tilt, which every other Input Mode turns into the steps of its own controller. Tournament and Rivals 2's Official set use GameCube values everywhere.
 _Avoid_: Console values, scale
 
-**Modifier Profile**:
-An editable set of stick coordinates used while a modifier button is held.
-_Avoid_: Mod, angle set
+**Stick Set**:
+Which stick values Rivals 2 uses: Ours, which is the Profile's own Stick Lists, or Official, which is fixed and comes from the official Glyph firmware.

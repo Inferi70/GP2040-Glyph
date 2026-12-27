@@ -64,7 +64,7 @@ export default function GlyphPage() {
 			<Alert variant="danger">
 				{t('load-error')}{' '}
 				<Button size="sm" onClick={start}>
-					{t('try-again')}
+					{t('Common:try-again')}
 				</Button>
 			</Alert>
 		);

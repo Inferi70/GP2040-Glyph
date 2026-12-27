@@ -1,21 +1,11 @@
+#include "check.h"
 #include "drivers/gamecube/gamecube_protocol.h"
 #include "glyph/profiles.h"
 
 #include <initializer_list>
-#include <stdio.h>
 #include <string.h>
 
 using namespace gamecube;
-
-static int failures = 0;
-
-#define CHECK(condition) \
-    do { \
-        if (!(condition)) { \
-            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
-            failures++; \
-        } \
-    } while (0)
 
 // The reply to the last byte; the bytes before it must not get one
 static Reply send(CommandReader& reader, std::initializer_list<uint8_t> bytes)

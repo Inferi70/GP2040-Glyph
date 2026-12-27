@@ -61,50 +61,15 @@ export const BUTTONS = namesOf(GlyphButton, 'GLYPH_BUTTON_');
 export const MB1 = GlyphButton.GLYPH_BUTTON_MB1; // the last one with a light
 
 // Center of each button in the order of BUTTONS, on a picture 128 wide.
-// Measured on a photo of a Glyph. The emulator's window reads them from here.
+// Measured on a photo of a Glyph.
+// prettier-ignore
 export const SPOTS = [
-	[35.4, 27.9],
-	[25.8, 23.5],
-	[15.4, 24.7],
-	[6, 30.5],
-	[24.3, 32.8],
-	[53.6, 25.9],
-	[44.9, 20],
-	[35, 18], // prettier-ignore
-	[92.6, 27.9],
-	[102.2, 23.5],
-	[112.6, 24.7],
-	[122, 30.5],
-	[93, 18],
-	[102.3, 13.4],
-	[112.6, 14.6],
-	[122.1, 20.4], // prettier-ignore
-	[101.4, 33.5],
-	[62.2, 30.9],
-	[71.8, 26.5],
-	[82.2, 26.5],
-	[62.3, 20.9],
-	[71.8, 16.5],
-	[82.3, 16.6],
-	[70.8, 36.3], // prettier-ignore
-	[38, 52.3],
-	[45.7, 57.7],
-	[46.5, 48.4],
-	[38.7, 43.1],
-	[30.4, 47],
-	[57.9, 50.2], // prettier-ignore
-	[90, 52.3],
-	[82.3, 57.7],
-	[81.5, 48.4],
-	[89.3, 43.1],
-	[97.6, 47], // prettier-ignore
-	[6, 4],
-	[16, 4],
-	[26, 4],
-	[36, 4],
-	[46, 4],
-	[56, 4],
-	[66, 4], // prettier-ignore
+	[35.4, 27.9], [25.8, 23.5], [15.4, 24.7], [6, 30.5], [24.3, 32.8], [53.6, 25.9], [44.9, 20], [35, 18],
+	[92.6, 27.9], [102.2, 23.5], [112.6, 24.7], [122, 30.5], [93, 18], [102.3, 13.4], [112.6, 14.6], [122.1, 20.4],
+	[101.4, 33.5], [62.2, 30.9], [71.8, 26.5], [82.2, 26.5], [62.3, 20.9], [71.8, 16.5], [82.3, 16.6], [70.8, 36.3],
+	[38, 52.3], [45.7, 57.7], [46.5, 48.4], [38.7, 43.1], [30.4, 47], [57.9, 50.2],
+	[90, 52.3], [82.3, 57.7], [81.5, 48.4], [89.3, 43.1], [97.6, 47],
+	[6, 4], [16, 4], [26, 4], [36, 4], [46, 4], [56, 4], [66, 4],
 ];
 
 export const FN = GlyphFunction.GLYPH_FUNCTION_FN;
@@ -181,43 +146,12 @@ export const FUNCTION_GROUPS = {
 };
 
 // Drawn on the buttons of the picture
+// prettier-ignore
 export const FUNCTION_SIGNS = [
-	'',
-	'A',
-	'B',
-	'X',
-	'Y',
-	'L1',
-	'Z',
-	'L',
-	'R',
-	'Sel',
-	'Start',
-	'L3',
-	'R3',
-	'Home',
-	'Capt',
-	'A3',
-	'A4', // prettier-ignore
+	'', 'A', 'B', 'X', 'Y', 'L1', 'Z', 'L', 'R', 'Sel', 'Start', 'L3', 'R3', 'Home', 'Capt', 'A3', 'A4',
 	...count(12, (i) => `E${i}`),
-	'D▲',
-	'D▼',
-	'D◀',
-	'D▶',
-	'▲',
-	'▼',
-	'◀',
-	'▶',
-	'C▲',
-	'C▼',
-	'C◀',
-	'C▶', // prettier-ignore
-	'ModX',
-	'ModY',
-	'LS',
-	'MS',
-	'Fn',
-	'Turbo', // prettier-ignore
+	'D▲', 'D▼', 'D◀', 'D▶', '▲', '▼', '◀', '▶', 'C▲', 'C▼', 'C◀', 'C▶',
+	'ModX', 'ModY', 'LS', 'MS', 'Fn', 'Turbo',
 	...count(6, (i) => `M${i}`),
 ];
 
@@ -293,7 +227,7 @@ export type Controller = {
 };
 export const [LEFT, RIGHT, UP, DOWN] = [0, 1, 2, 3];
 
-export const isCStick = (offset: number) =>
+const isCStick = (offset: number) =>
 	offset >= STICK.cStick && offset < STICK.lightShield;
 
 // The sides that a value is for. The first one is the one that its box counts on.

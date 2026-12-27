@@ -1350,7 +1350,7 @@ export default function SettingsPage() {
 			// Choosing the mode turns the port on there
 			check: () => isGlyph || getAvailablePeripherals('usb') !== false,
 			reason: () =>
-				!isGlyph && getAvailablePeripherals('usb') === false
+				getAvailablePeripherals('usb') === false
 					? 'USB peripheral not enabled'
 					: '',
 		},

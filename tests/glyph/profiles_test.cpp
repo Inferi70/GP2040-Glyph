@@ -1,3 +1,4 @@
+#include "check.h"
 #include "glyph/menu_buttons.h"
 #include "glyph/profiles.h"
 #include "glyph/save_timing.h"
@@ -10,22 +11,11 @@
 #include <algorithm>
 #include <initializer_list>
 #include <math.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <utility>
 
 using namespace glyph;
-
-static int failures = 0;
-
-#define CHECK(condition) \
-    do { \
-        if (!(condition)) { \
-            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
-            failures++; \
-        } \
-    } while (0)
 
 enum { MeleeIndex, BrawlIndex, UltimateIndex, RivalsIndex, Rivals2Index, Smash64Index, SplitFgcIndex, FgcIndex };
 
@@ -256,7 +246,7 @@ static void testSticks()
     CHECK(left(once(custom, {LT6, LF6, LT3}), 40, 10));
     CHECK(left(once(custom, {LF7, LF8}), -30, -20));
 
-    // Smash64's D-pad has buttons of its own, and the stick does not press it
+    // Smash 64's D-pad has buttons of its own, and the stick does not press it
     const GlyphProfile smash64 = builtInProfile(Smash64Index);
     CHECK(once(smash64, {LF3, LF2}).dpad == 0 && once(smash64, {LF1, RF4}).dpad == 0);
     CHECK(left(once(smash64, {LF3, LF2}), -127, -127));

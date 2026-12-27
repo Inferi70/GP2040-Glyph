@@ -14,7 +14,6 @@ export default {
 	'tournament-on': 'Tournament on',
 	'tournament-off': 'Tournament off',
 	'load-error': 'The settings of the Glyph could not be read.',
-	'try-again': 'Try again',
 
 	'save-label': 'Save',
 	'undo-label': 'Undo changes',
@@ -75,7 +74,7 @@ export default {
 		'Ultimate',
 		'Rivals',
 		'Rivals 2',
-		'Smash64',
+		'Smash 64',
 		'Fighting games',
 	],
 	// For each game: what it is for, then how it plays differently
@@ -115,14 +114,14 @@ export default {
 		],
 		[
 			'For Street Fighter, Tekken and the like. Reset gives you a layout that moves with the D-pad, with punches and kicks under your right hand. The sticks go all the way, without ModX or ModY.',
-			'Can also be a SNES, NES or Genesis controller on a Switch, as Smash64 can.',
+			'Can also be a SNES, NES or Genesis controller on a Switch, as Smash 64 can.',
 		],
 	],
 	'plug-label': 'Last plugged into',
 	'plug-help':
 		'The menu offers this when you choose the Profile. The Glyph changes it to what you used last. A GameCube or Wii is found by itself.',
 	'plug-nothing': 'Nothing',
-	'plug-other': 'Another input mode ({{mode}})',
+	'plug-other': 'Another Input Mode ({{mode}})',
 	'use-label': 'Use on the Glyph',
 	'copy-label': 'Copy',
 	'move-up-label': 'Move up',
@@ -537,7 +536,7 @@ export default {
 
 	'tournament-label': 'Tournament',
 	'tournament-only-melee':
-		'Only Melee has a rule set. {{game}} Profiles send your own values.',
+		'Only Melee has a Ruleset. {{game}} Profiles send your own values.',
 	'tournament-first': 'Change this first: {{shared}}.',
 	'tournament-rules': [
 		'One button for each output',

@@ -1,3 +1,4 @@
+#include "check.h"
 #include "drivers/switchpro/SwitchProDescriptors.h"
 #include "glyph/stick_output.h"
 
@@ -6,22 +7,11 @@
 #include <iterator>
 #include <regex>
 #include <set>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string>
 #include <string.h>
 
 using namespace glyph;
-
-static int failures = 0;
-
-#define CHECK(condition) \
-    do { \
-        if (!(condition)) { \
-            printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); \
-            failures++; \
-        } \
-    } while (0)
 
 // What each driver does with an axis of upstream's state, copied from src/drivers. Up is positive in the result.
 static int byteX(uint16_t v) { return v >> 8; }
