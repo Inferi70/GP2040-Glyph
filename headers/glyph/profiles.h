@@ -174,6 +174,12 @@ bool hasFunction(const GlyphProfile& profile, Function function);
 uint16_t stickValue(const GlyphProfile& profile, StickList list, uint8_t place);
 void setStickValue(GlyphProfile& profile, StickList list, uint8_t place, uint16_t value);
 
+// For the web config, which shows them locked. The values that Official uses in every Rivals 2 Profile, with two
+// more points at the end, and those that the Wider wavedash replaces in every Melee Profile, or 0 for the others.
+constexpr uint8_t kOfficialStickPlaces = sizeof(StickValues) + 4;
+uint8_t officialStickValue(uint8_t place);
+uint8_t widerStickValue(uint8_t place);
+
 // Up Wins is only for up and down, and only a D-pad can send both directions
 bool socdModeFits(SocdAxis axis, uint8_t mode);
 

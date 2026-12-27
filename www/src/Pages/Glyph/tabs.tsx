@@ -22,7 +22,6 @@ import {
 	MOD,
 	NAME_LENGTH,
 	NO_PLUG,
-	OFFICIAL,
 	OFFICIAL_Z,
 	REQUIRED,
 	RIVALS2,
@@ -30,7 +29,6 @@ import {
 	STICK,
 	StickConsole,
 	USB_FULL,
-	WIDER,
 	colorOf,
 	defaultsFor,
 	paletteHex,
@@ -571,7 +569,7 @@ const AllControllers = ({ consoles }: { consoles: StickConsole[] }) => {
 
 export const SticksTab = ({ profile, edit }: TabProps) => {
 	const t = useText();
-	const consoles = useGlyphStore(({ consoles }) => consoles);
+	const { consoles, ...locked } = useGlyphStore();
 	const [page, setPage] = useState(1);
 	const [list, setList] = useRememberedTab('glyph-sticks', 'gamecube');
 	const [consoleName, setConsoleName] = useRememberedTab(
@@ -589,12 +587,12 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 	const inUse = useValuesInUse(profile);
 	const own = usb ? inUse.usbSticks : inUse.sticks;
 	const values = official
-		? OFFICIAL
+		? locked.official
 		: own.map((value, offset) =>
-				wider && offset in WIDER
+				wider && offset in locked.wider
 					? usb
-						? tiltOf(WIDER[offset])
-						: WIDER[offset]
+						? tiltOf(locked.wider[offset])
+						: locked.wider[offset]
 					: value,
 			);
 	const full = usb ? USB_FULL : GAMECUBE_FULL;
@@ -603,7 +601,7 @@ export const SticksTab = ({ profile, edit }: TabProps) => {
 		const shared = {
 			label,
 			required: REQUIRED.includes(offset),
-			disabled: official || (wider && offset in WIDER),
+			disabled: official || (wider && offset in locked.wider),
 		};
 		if (!usb)
 			return (

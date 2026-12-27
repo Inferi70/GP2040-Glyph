@@ -283,6 +283,11 @@ static void testConsoles()
     CHECK(json.find("\"label\":\"Switch: SNES\",\"games\":[5,6]}") != std::string::npos);
     CHECK(json.find("{\"mode\":0,\"type\":0,\"moves\":[],\"label\":\"PC\"") != std::string::npos);
     CHECK(json.find("\"mode\":100") == std::string::npos); // a GameCube is found by itself
+
+    // The locked values: ModX to the side, and diagonal with Z for ModX and ModY
+    const JsonArray official = doc["official"];
+    CHECK(official.size() == 89 && official[GLYPH_STICK_MOD_X] == 85 && official[85] == 57 && official[86] == 44 && official[87] == 44 && official[88] == 57);
+    CHECK(json.find("\"wider\":[[39,54],[40,25],[83,72],[84,34]]}") != std::string::npos);
 }
 
 int main()

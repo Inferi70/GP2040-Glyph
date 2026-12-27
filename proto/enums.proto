@@ -957,6 +957,9 @@ enum GlyphStick
     GLYPH_STICK_LIGHT_SHIELD = 81;
     GLYPH_STICK_MID_SHIELD = 82;
     GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B = 83;
+    // Only among the values of Official
+    GLYPH_STICK_OFFICIAL_MOD_X_Z = 85;
+    GLYPH_STICK_OFFICIAL_MOD_Y_Z = 87;
 }
 
 // Glyph: ModifierValuesOf, from the place of its modifier

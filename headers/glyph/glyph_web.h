@@ -21,6 +21,7 @@ std::string builtInsToJson();
 // "controllers": each Input Mode and controller type, with the Functions that
 // reach the host as another one. Those in the menu also have their name there
 // and the Games that it offers them for.
+// "official" and "wider": officialStickValue(), and widerStickValue() with its places
 std::string consolesToJson();
 
 // Takes over all settings, or none if anything is wrong with them. The reply

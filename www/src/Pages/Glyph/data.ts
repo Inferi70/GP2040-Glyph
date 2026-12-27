@@ -268,32 +268,11 @@ export const stepsOn = (
 export const percentOf = (tilt: number, digits = 1) =>
 	`${tilt === USB_FULL ? 100 : ((tilt / USB_FULL) * 100).toFixed(digits)}%`;
 
-// The points that the Wider wavedash replaces in every Melee Profile
-export const WIDER: Record<number, number> = {
-	[STICK.modX + MOD.diagonalShield]: 54,
-	[STICK.modX + MOD.diagonalShield + 1]: 25,
-	[STICK.modXDiagonalShieldB]: 72,
-	[STICK.modXDiagonalShieldB + 1]: 34,
+// Places in the values of Official: diagonal + Z, with ModX and with ModY
+export const OFFICIAL_Z = {
+	[STICK.modX]: GlyphStick.GLYPH_STICK_OFFICIAL_MOD_X_Z,
+	[STICK.modY]: GlyphStick.GLYPH_STICK_OFFICIAL_MOD_Y_Z,
 };
-
-// The stick values that Official uses in every Rivals 2 Profile, and which it
-// locks: kOfficialRivals2Sticks in src/glyph/profiles.cpp
-// prettier-ignore
-export const OFFICIAL = [
-	127, 127, 127, 127, 105, 110, 105, 110, 105, 105,
-	85, 0, 0, 0, 57, 0, 0, // ModX
-	75, 44, 67, 64, 77, 60, 78, 55, 78, 50,
-	123, 55, 117, 98, 125, 88, 115, 77, 120, 67,
-	77, 57, 90, 42, 0, 0,
-	57, 0, 0, 0, 102, 0, 0, // ModY
-	44, 75, 64, 67, 60, 77, 55, 78, 50, 78,
-	55, 123, 87, 117, 78, 125, 77, 115, 67, 120,
-	0, 0, 57, 102, 0, 0,
-	127, 0, 0, 0, 0, 0, 0, 0, 0, // the shields stay the Profile's own
-	57, 44, 44, 57, // only Official has these: OFFICIAL_Z
-];
-// Offsets of diagonal + Z, with ModX and with ModY
-export const OFFICIAL_Z = { [STICK.modX]: 85, [STICK.modY]: 87 };
 
 // SocdAxis and SOCDAxisMode, in the order of the Glyph's menu
 export const AXES = [3, 2, 5, 4, 1, 0];

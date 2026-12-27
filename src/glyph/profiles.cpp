@@ -658,6 +658,25 @@ void setStickValue(GlyphProfile& profile, StickList list, uint8_t place, uint16_
         memcpy(profile.usbSticks.bytes + place * sizeof(value), &value, sizeof(value));
 }
 
+uint8_t officialStickValue(uint8_t place)
+{
+    static constexpr struct { StickValues sticks; Point modXZ, modYZ; } values = {kOfficialRivals2Sticks, kOfficialModXZ, kOfficialModYZ};
+    static_assert(offsetof(decltype(values), modXZ) == GLYPH_STICK_OFFICIAL_MOD_X_Z && offsetof(decltype(values), modYZ) == GLYPH_STICK_OFFICIAL_MOD_Y_Z);
+    static_assert(sizeof(values) == kOfficialStickPlaces);
+    return reinterpret_cast<const uint8_t*>(&values)[place];
+}
+
+uint8_t widerStickValue(uint8_t place)
+{
+    switch (place) {
+        case GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_DIAGONAL_SHIELD}: return kWiderShield.x;
+        case GLYPH_STICK_MOD_X + int{GLYPH_MODIFIER_DIAGONAL_SHIELD} + 1: return kWiderShield.y;
+        case GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B: return kWiderShieldB.x;
+        case GLYPH_STICK_MOD_X_DIAGONAL_SHIELD_B + 1: return kWiderShieldB.y;
+        default: return 0;
+    }
+}
+
 bool socdModeFits(SocdAxis axis, uint8_t mode)
 {
     const bool vertical = axis % 2 == 0, dpad = axis == DpadVertical || axis == DpadHorizontal;

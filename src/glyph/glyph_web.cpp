@@ -226,7 +226,14 @@ std::string consolesToJson()
         }
         add(controllers, entry + "}");
     }
-    return "{\"consoles\":[" + consoles + "],\"controllers\":[" + controllers + "]}";
+    std::string official, wider;
+    for (uint8_t place = 0; place < kOfficialStickPlaces; place++)
+        add(official, std::to_string(officialStickValue(place)));
+    for (uint8_t place = 0; place < sizeof(StickValues); place++) {
+        if (widerStickValue(place) != 0)
+            add(wider, pair(place, widerStickValue(place)));
+    }
+    return "{\"consoles\":[" + consoles + "],\"controllers\":[" + controllers + "],\"official\":[" + official + "],\"wider\":[" + wider + "]}";
 }
 
 bool optionsFromJson(GlyphOptions& options, char* json, size_t length, std::string& reply)

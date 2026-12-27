@@ -76,6 +76,10 @@ type State = {
 	builtIns: GlyphProfile[];
 	consoles: StickConsole[]; // on USB
 	controllers: Controller[];
+	// Stick values that the player cannot change: all of Official's in Rivals 2,
+	// and those that the Wider wavedash replaces in Melee, by their places
+	official: number[];
+	wider: Record<number, number>;
 	saved?: GlyphSettings;
 	draft?: GlyphSettings; // stays while other pages are open
 };
@@ -92,6 +96,8 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 	builtIns: [],
 	consoles: [],
 	controllers: [],
+	official: [],
+	wider: {},
 
 	detect: async () => {
 		try {
@@ -110,6 +116,7 @@ const useGlyphStore = create<State & Actions>()((set, get) => ({
 		set({
 			builtIns: readProfiles(builtIns.data.profiles),
 			...consoles.data,
+			wider: Object.fromEntries(consoles.data.wider),
 			saved,
 			draft: saved,
 		});
