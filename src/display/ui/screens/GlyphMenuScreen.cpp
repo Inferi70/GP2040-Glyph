@@ -257,19 +257,25 @@ void GlyphMenuScreen::act(GpioAction action) {
 
 void GlyphMenuScreen::addRow(const char* label, const std::string& value, Mark mark, const char* word, Page opens,
         uint8_t id, uint8_t icon) {
-    rows[rowCount++] = {label, value, mark, word, opens, id, icon};
+    rows[rowCount++] = {label, value, mark, word, Action::Open, opens, id, icon};
+}
+
+void GlyphMenuScreen::addRow(const char* label, const std::string& value, Mark mark, const char* word, Action action,
+        uint8_t id, uint8_t icon) {
+    rows[rowCount++] = {label, value, mark, word, action, Page::None, id, icon};
 }
 
 void GlyphMenuScreen::addPage(const char* label, Page opens) {
     addRow(label, "", Mark::Opens, "Open", opens);
 }
 
-void GlyphMenuScreen::addSwitch(const char* label, bool on, Page opens, uint8_t id, uint8_t icon) {
-    addRow(label, "", on ? Mark::On : Mark::Off, on ? "Turn off" : "Turn on", opens, id, icon);
+template <typename Target>
+void GlyphMenuScreen::addSwitch(const char* label, bool on, Target target, uint8_t id, uint8_t icon) {
+    addRow(label, "", on ? Mark::On : Mark::Off, on ? "Turn off" : "Turn on", target, id, icon);
 }
 
-void GlyphMenuScreen::addChoice(const char* label, bool chosen, uint8_t id) {
-    addRow(label, "", chosen ? Mark::Chosen : Mark::None, chosen ? "In use" : "Use", Page::None, id);
+void GlyphMenuScreen::addChoice(const char* label, bool chosen, Action action, uint8_t id) {
+    addRow(label, "", chosen ? Mark::Chosen : Mark::None, chosen ? "In use" : "Use", action, id);
 }
 
 void GlyphMenuScreen::buildRows() {
@@ -293,14 +299,14 @@ void GlyphMenuScreen::buildRows() {
             addRow("Plug Into", controllerName(controllerFor(Storage::getInstance().getGamepadOptions(), currentMode())),
                 Mark::None, "Change", Page::PlugInto, 0, PlugIcon);
             if (hasRuleset(current))
-                addSwitch("Tournament", current.tournament, Page::None, 0, TrophyIcon);
+                addSwitch("Tournament", current.tournament, Action::SwitchTournament, 0, TrophyIcon);
             addRow("Edit Profile", current.name, Mark::None, "Open", Page::EditProfile, 0, EditIcon);
             addRow("Controller", "Lights, screen, USB", Mark::None, "Open", Page::Controller, 0, ControllerIcon);
             addRow("Tools", "Web config, test", Mark::None, "Open", Page::Tools, 0, ToolsIcon);
             break;
         case Page::Profiles:
             for (uint8_t i = 0; i < glyphOptions().profiles_count; i++)
-                addChoice(glyphOptions().profiles[i].name, i == glyphOptions().activeProfile, i);
+                addChoice(glyphOptions().profiles[i].name, i == glyphOptions().activeProfile, Action::ChooseProfile, i);
             break;
         case Page::PlugInto:
             for (uint8_t machine = 0; machine < std::size(kMachines); machine++) {
@@ -313,7 +319,7 @@ void GlyphMenuScreen::buildRows() {
                 const Mark mark = chosen ? Mark::Chosen : Mark::None;
                 if (count == 1)
                     addRow(kMachines[machine], chosen ? "Now" : kControllers[first].mode == INPUT_MODE_GAMECUBE ? "If it is not found" : "",
-                        mark, chosen ? "In use" : "Use", Page::None, first, PcIcon + machine);
+                        mark, chosen ? "In use" : "Use", Action::ChoosePlug, first, PcIcon + machine);
                 else if (count > 1)
                     addRow(kMachines[machine], chosen ? "Now: " + std::string(plug->label) : std::to_string(count) + " controllers",
                         mark, "Choose", Page::PlugType, machine, PcIcon + machine);
@@ -322,7 +328,7 @@ void GlyphMenuScreen::buildRows() {
         case Page::PlugType:
             for (uint8_t i = 0; i < std::size(kControllers); i++) {
                 if (static_cast<uint8_t>(kControllers[i].machine) == subject && worksWith(kControllers[i], static_cast<Game>(current.game)))
-                    addChoice(kControllers[i].label, &kControllers[i] == plug, i);
+                    addChoice(kControllers[i].label, &kControllers[i] == plug, Action::ChoosePlug, i);
             }
             break;
         case Page::EditProfile:
@@ -337,11 +343,11 @@ void GlyphMenuScreen::buildRows() {
                 addRuled("Shields", Page::Shields);
             if (current.game == static_cast<uint8_t>(Game::Melee)) {
                 const bool wider = current.wavedash == static_cast<uint8_t>(Wavedash::Wider);
-                addRow("Wavedash", wider ? "Wider" : "Legacy", Mark::None, wider ? "Use Legacy" : "Use Wider", Page::None);
+                addRow("Wavedash", wider ? "Wider" : "Legacy", Mark::None, wider ? "Use Legacy" : "Use Wider", Action::SwitchWavedash);
             }
             if (current.game == static_cast<uint8_t>(Game::Rivals2)) {
                 const bool official = usesOfficialSticks(current);
-                addRow("Stick Set", official ? "Official" : "Ours", Mark::None, official ? "Use Ours" : "Use Official", Page::None);
+                addRow("Stick Set", official ? "Official" : "Ours", Mark::None, official ? "Use Ours" : "Use Official", Action::SwitchStickSet);
             }
             if (hasFunction(current, Function::Turbo))
                 addRuled("Turbo", Page::Turbo);
@@ -361,7 +367,7 @@ void GlyphMenuScreen::buildRows() {
         case Page::OppositeDirsMode:
             for (const auto& mode : kSocdModes) {
                 if (socdModeFits(static_cast<SocdAxis>(subject), mode.mode))
-                    addChoice(mode.label, current.socd.bytes[subject] == mode.mode, mode.mode);
+                    addChoice(mode.label, current.socd.bytes[subject] == mode.mode, Action::SetOppositeDirs, mode.mode);
             }
             break;
         case Page::StickValues:
@@ -377,8 +383,8 @@ void GlyphMenuScreen::buildRows() {
             break;
         case Page::ResetProfile:
         case Page::ResetEverything:
-            addRow("Cancel", "", Mark::None, "Cancel", Page::None, 0);
-            addRow("Reset", "", Mark::None, "Reset", Page::None, 1);
+            addRow("Cancel", "", Mark::None, "Cancel", Action::Back);
+            addRow("Reset", "", Mark::None, "Reset", top().page == Page::ResetProfile ? Action::ResetProfile : Action::ResetEverything);
             break;
         case Page::Controller: {
             const auto time = std::find_if(std::begin(kSleepTimes), std::end(kSleepTimes),
@@ -386,7 +392,7 @@ void GlyphMenuScreen::buildRows() {
             addRow("Brightness", number(Brightness), Mark::None, "Change", Page::Number, Brightness);
             addRow("Screen Sleep", time != std::end(kSleepTimes) ? std::string(time->label) :
                 std::to_string(display.displaySaverTimeout / 1000) + " s", Mark::None, "Change", Page::ScreenSleep);
-            addSwitch("Button Viewer", glyphOptions().buttonViewer, Page::None);
+            addSwitch("Button Viewer", glyphOptions().buttonViewer, Action::SwitchButtonViewer);
             addSwitch("USB Port", Storage::getInstance().getPeripheralOptions().blockUSB0.enabled, Page::ConfirmRestart,
                 static_cast<uint8_t>(Change::UsbPort));
             if (Storage::getInstance().getPeripheralOptions().blockUSB0.enabled)
@@ -399,7 +405,7 @@ void GlyphMenuScreen::buildRows() {
         }
         case Page::ScreenSleep:
             for (const auto& entry : kSleepTimes)
-                addChoice(entry.label, entry.minutes * 60000 == display.displaySaverTimeout, entry.minutes);
+                addChoice(entry.label, entry.minutes * 60000 == display.displaySaverTimeout, Action::SetScreenSleep, entry.minutes);
             break;
         case Page::ConsoleAuth:
             for (const auto& console : kAuthConsoles) {
@@ -420,7 +426,7 @@ void GlyphMenuScreen::buildRows() {
                 if (entry.type == INPUT_MODE_AUTH_TYPE_KEYS && addons.ps4Options.signature.size == 0 && !chosen)
                     continue;
                 if (inputModeAttributes(mode)->authTypes & (1u << entry.type))
-                    addChoice(entry.label, chosen, entry.type);
+                    addChoice(entry.label, chosen, Action::SetAuth, entry.type);
             }
             break;
         }
@@ -429,7 +435,7 @@ void GlyphMenuScreen::buildRows() {
             for (uint8_t i = 0; i < addons.macroOptions.macroList_count; i++) {
                 const Macro& macro = addons.macroOptions.macroList[i];
                 if (macro.macroInputs_count > 0)
-                    addSwitch(macro.macroLabel[0] != '\0' ? macro.macroLabel : names[i], macro.enabled, Page::None, i);
+                    addSwitch(macro.macroLabel[0] != '\0' ? macro.macroLabel : names[i], macro.enabled, Action::SwitchMacro, i);
             }
             break;
         }
@@ -449,15 +455,16 @@ void GlyphMenuScreen::buildRows() {
 
 // OK on a row
 void GlyphMenuScreen::choose(const Row& row) {
-    if (row.opens != Page::None) {
-        open(row.opens, row.id, row.label);
-        return;
-    }
-
     GlyphProfile& current = profile();
     const uint8_t id = row.id;
-    switch (top().page) {
-        case Page::Main: // Tournament
+    switch (row.action) {
+        case Action::Open:
+            open(row.opens, id, row.label);
+            break;
+        case Action::Back:
+            back();
+            break;
+        case Action::SwitchTournament:
             if (!current.tournament && !buttonsFollowRuleset(current)) {
                 open(Page::SharedButton, 0, row.label);
                 return;
@@ -465,43 +472,41 @@ void GlyphMenuScreen::choose(const Row& row) {
             current.tournament = !current.tournament;
             save();
             break;
-        case Page::Profiles:
+        case Action::ChooseProfile:
             chooseProfile(id);
             break;
-        case Page::PlugInto:
-        case Page::PlugType:
+        case Action::ChoosePlug:
             choosePlug(id);
             break;
-        case Page::OppositeDirsMode:
+        case Action::SetOppositeDirs:
             current.socd.bytes[top().subject] = id;
             save();
             back();
             break;
-        case Page::EditProfile: // Wavedash or Stick Set
-            if (current.game == static_cast<uint8_t>(Game::Rivals2))
-                current.rivals2Sticks = static_cast<uint8_t>(usesOfficialSticks(current) ? Rivals2Sticks::Ours : Rivals2Sticks::Official);
-            else
-                current.wavedash = static_cast<uint8_t>(current.wavedash == static_cast<uint8_t>(Wavedash::Wider) ?
-                    Wavedash::Legacy : Wavedash::Wider);
+        case Action::SwitchWavedash:
+            current.wavedash = static_cast<uint8_t>(current.wavedash == static_cast<uint8_t>(Wavedash::Wider) ?
+                Wavedash::Legacy : Wavedash::Wider);
             save();
             break;
-        case Page::ResetProfile:
-            if (id == 1) {
-                resetProfile(glyphOptions(), glyphOptions().activeProfile);
-                save();
-            }
+        case Action::SwitchStickSet:
+            current.rivals2Sticks = static_cast<uint8_t>(usesOfficialSticks(current) ? Rivals2Sticks::Ours : Rivals2Sticks::Official);
+            save();
+            break;
+        case Action::ResetProfile:
+            resetProfile(glyphOptions(), glyphOptions().activeProfile);
+            save();
             back();
             break;
-        case Page::Controller:
+        case Action::SwitchButtonViewer:
             glyphOptions().buttonViewer = !glyphOptions().buttonViewer;
             save();
             break;
-        case Page::ScreenSleep:
+        case Action::SetScreenSleep:
             Storage::getInstance().getDisplayOptions().displaySaverTimeout = id * 60000;
             save();
             back();
             break;
-        case Page::AuthType: {
+        case Action::SetAuth: {
             const InputMode mode = static_cast<InputMode>(top().subject);
             if (id != authType(mode) && mode == currentMode()) {
                 open(Page::ConfirmRestart, static_cast<uint8_t>(Change::Auth) + id, top().title);
@@ -512,21 +517,15 @@ void GlyphMenuScreen::choose(const Row& row) {
             back();
             break;
         }
-        case Page::Macros: {
+        case Action::SwitchMacro: {
             Macro& macro = Storage::getInstance().getAddonOptions().macroOptions.macroList[id];
             macro.enabled = !macro.enabled;
             save();
             break;
         }
-        case Page::ResetEverything:
-            if (id == 0) {
-                back();
-                break;
-            }
+        case Action::ResetEverything:
             open(Page::Resetting, 0, top().title);
             Storage::getInstance().ResetSettings(); // restarts in two seconds
-            break;
-        default:
             break;
     }
 }

@@ -40,12 +40,19 @@ class GlyphMenuScreen : public GPScreen {
         // What a row has at its right end. None: its value, if it has one
         enum class Mark : uint8_t { None, On, Off, Chosen, Locked, Opens };
 
+        // What choosing a row does. Open: its page
+        enum class Action : uint8_t {
+            Open, Back, SwitchTournament, ChooseProfile, ChoosePlug, SetOppositeDirs, SwitchWavedash, SwitchStickSet, ResetProfile,
+            SwitchButtonViewer, SetScreenSleep, SetAuth, SwitchMacro, ResetEverything,
+        };
+
         struct Row {
             const char* label;
             std::string value;
             Mark mark;
             const char* word; // what MB4 does here
-            Page opens; // None: choose() handles it
+            Action action;
+            Page opens; // only for Open
             uint8_t id; // which one; the subject of the page it opens
             uint8_t icon;
         };
@@ -74,9 +81,12 @@ class GlyphMenuScreen : public GPScreen {
         void buildRows();
         void addRow(const char* label, const std::string& value, Mark mark, const char* word, Page opens, uint8_t id = 0,
             uint8_t icon = 0);
+        void addRow(const char* label, const std::string& value, Mark mark, const char* word, Action action, uint8_t id = 0,
+            uint8_t icon = 0);
         void addPage(const char* label, Page opens);
-        void addSwitch(const char* label, bool on, Page opens, uint8_t id = 0, uint8_t icon = 0);
-        void addChoice(const char* label, bool chosen, uint8_t id);
+        template <typename Target> // a Page or an Action
+        void addSwitch(const char* label, bool on, Target target, uint8_t id = 0, uint8_t icon = 0);
+        void addChoice(const char* label, bool chosen, Action action, uint8_t id);
         bool isUsbNumber(uint8_t which);
         int numberValue(uint8_t which); // as saved
         std::string number(uint8_t which); // as shown
