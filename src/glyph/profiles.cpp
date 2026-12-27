@@ -800,21 +800,25 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed, S
     const Game game = static_cast<Game>(profile.game);
     const bool official = usesOfficialSticks(profile);
     const bool usb = list == StickList::Usb && !official;
-    // Both lists in one form, so that the buttons below work the same with either
-    UsbStickValues sticks;
-    if (usb) {
-        memcpy(&sticks, profile.usbSticks.bytes, sizeof(sticks));
-    } else {
+    const bool wider = game == Game::Melee && profile.wavedash == static_cast<uint8_t>(Wavedash::Wider);
+    // Both lists in one form, so that the buttons below work the same with either. The one for
+    // USB has it already, and is only copied to change it: that takes 6 us of every pass.
+    UsbStickValues copy;
+    if (usb && wider) {
+        memcpy(&copy, profile.usbSticks.bytes, sizeof(copy));
+    } else if (!usb) {
         const uint8_t* values = official ? reinterpret_cast<const uint8_t*>(&kOfficialRivals2Sticks) : profile.sticks.bytes;
-        std::copy(values, values + sizeof(StickValues), reinterpret_cast<uint16_t*>(&sticks));
+        std::copy(values, values + sizeof(StickValues), reinterpret_cast<uint16_t*>(&copy));
     }
-    if (game == Game::Melee && profile.wavedash == static_cast<uint8_t>(Wavedash::Wider)) {
+    if (wider) {
         const auto set = [usb](UsbPoint& point, Point wider) {
             point = usb ? UsbPoint{tiltOf(wider.x), tiltOf(wider.y)} : UsbPoint{wider.x, wider.y};
         };
-        set(sticks.modX.diagonalShield, kWiderShield);
-        set(sticks.modXDiagonalShieldB, kWiderShieldB);
+        set(copy.modX.diagonalShield, kWiderShield);
+        set(copy.modXDiagonalShieldB, kWiderShieldB);
     }
+    static_assert(offsetof(GlyphProfile, usbSticks.bytes) % alignof(UsbStickValues) == 0);
+    const UsbStickValues& sticks = usb && !wider ? *reinterpret_cast<const UsbStickValues*>(profile.usbSticks.bytes) : copy;
     const uint8_t lightShield = profile.sticks.bytes[offsetof(StickValues, lightShield)];
     const uint8_t midShield = profile.sticks.bytes[offsetof(StickValues, midShield)];
 
@@ -908,6 +912,8 @@ Output ProfileResolver::resolve(const GlyphProfile& profile, uint64_t pressed, S
 
 uint64_t Debouncer::update(uint64_t reading, uint64_t nowUs, uint32_t delayUs)
 {
+    if (reading == pressed)
+        return pressed;
     for (uint8_t button = 0; button < ButtonCount; button++) {
         const uint64_t mask = buttonMask(static_cast<Button>(button));
         if (((reading ^ pressed) & mask) && nowUs >= lockedUntil[button]) {

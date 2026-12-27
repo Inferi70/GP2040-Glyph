@@ -12,6 +12,7 @@ namespace
 
 constexpr uint8_t kRows = 4, kColumns = 11;
 constexpr uint8_t kSettleUs = 5; // the pull-ups need this long to raise the columns after the previous row
+constexpr uint8_t kFirstSettleUs = 1; // the row before the first was in the last pass, so only the row's own pin has to fall
 
 // Glyph MK6, from the official firmware's matrix_definition.hpp
 constexpr uint8_t kRowPins[kRows] = {26, 25, 24, 23};
@@ -44,7 +45,7 @@ uint64_t scanMatrix()
     uint64_t pressed = 0;
     for (uint8_t row = 0; row < kRows; row++) {
         gpio_set_dir(kRowPins[row], GPIO_OUT);
-        busy_wait_us_32(kSettleUs);
+        busy_wait_us_32(row == 0 ? kFirstSettleUs : kSettleUs);
         const uint32_t pins = gpio_get_all();
         gpio_set_dir(kRowPins[row], GPIO_IN);
 
