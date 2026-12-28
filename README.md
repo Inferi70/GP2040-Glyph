@@ -39,7 +39,7 @@ Choose Tools > Web Config in the menu, or hold MB7 while you plug the Glyph into
 
 ## Update a Glyph
 
-1. Download the `.uf2` file from the [releases page](https://github.com/Inferi70/GP-2040-Glyph/releases).
+1. Download the `.uf2` file from the [releases page](https://github.com/Inferi70/GP2040-Glyph/releases).
 2. Save a backup in the web config, under Configuration > Data Backup and Restoration.
 3. Choose Tools > Update Firmware in the menu. The Glyph shows up on your PC as a drive.
 4. Copy the `.uf2` file onto that drive. The Glyph restarts by itself.
@@ -51,8 +51,8 @@ If the menu does not open, hold Select, Start and D-pad up while you plug the Gl
 You need the same tools as for GP2040-CE, listed under [Building](#building). Python must be 3.9 to 3.13: a package that the build needs does not install on 3.14.
 
 ```bash
-git clone https://github.com/Inferi70/GP-2040-Glyph.git
-cd GP-2040-Glyph
+git clone https://github.com/Inferi70/GP2040-Glyph.git
+cd GP2040-Glyph
 export GP2040_BOARDCONFIG=GlyphMK6
 cmake -B build
 cmake --build build --parallel 8
